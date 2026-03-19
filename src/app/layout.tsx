@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
-import { Inter, Cormorant_Garamond } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
+import StoreProvider from "@/lib/StoreProvider"; 
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const cormorant = Cormorant_Garamond({ 
-  subsets: ["latin"], 
-  weight: ['300', '400', '600'],
-  variable: "--font-cormorant" 
-});
+const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Lois Photography | Fine Art Wildlife & Landscapes",
-  description: "Capturing the quiet power of the wild through an editorial lens.",
+  title: "Isoi Luseka | Photography",
+  description: "Capturing the quiet power of the wild.",
 };
 
 export default function RootLayout({
@@ -20,9 +16,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="scroll-smooth">
-      <body className={`${inter.variable} ${cormorant.variable} font-sans bg-brand-cream text-brand-charcoal antialiased`}>
-        <main>{children}</main>
+    <html lang="en">
+      <body className={inter.className}>
+        <StoreProvider>
+          {children}
+        </StoreProvider>
       </body>
     </html>
   );
