@@ -90,34 +90,34 @@ const HeroSection: React.FC = () => {
       </div>
 
       {/* CONTENT */}
-      <div className="relative z-20 flex-1 flex flex-col justify-center px-6 sm:px-10 md:px-20 pb-16">
+      <div className="relative z-20 flex-1 flex flex-col justify-start md:justify-center px-6 sm:px-10 md:px-20 pt-10 md:pt-0 pb-16">
 
         {/* HEADLINE */}
-        <div className="pt-12 md:pt-16 max-w-[90%] sm:max-w-lg md:max-w-2xl">
+        <div className="max-w-[90%] sm:max-w-lg md:max-w-2xl">
           <h1
             className="
               font-serif 
               text-white 
               text-3xl sm:text-4xl md:text-5xl 
-              leading-[1.3] 
+              leading-snug 
               font-light
             "
-            style={{ textShadow: "0 4px 30px rgba(0,0,0,0.7)" }}
+            style={{ textShadow: "0 4px 20px rgba(0,0,0,0.7)" }}
           >
             Capturing the quiet power <br />
             of the wild{" "}
-            <span className="italic text-2xl md:text-3xl">&</span> <br />
+            <span className="italic text-xl md:text-3xl">&</span> <br />
             the depth of landscapes.
           </h1>
         </div>
 
         {/* BUTTONS */}
-        <div className="flex flex-col sm:flex-row gap-4 mt-10 max-w-md">
-          <button className="w-full sm:w-auto border border-white/40 bg-white/5 backdrop-blur-md text-white px-8 py-4 text-xs tracking-widest font-medium hover:bg-white hover:text-black transition-all">
+        <div className="flex flex-col sm:flex-row gap-3 mt-8 max-w-md w-full items-center">
+          <button className="w-full sm:w-auto border border-white/40 bg-white/5 backdrop-blur-md text-white px-6 py-3 text-[10px] sm:text-xs tracking-widest font-medium hover:bg-white hover:text-black transition-all">
             Explore the gallery
           </button>
 
-          <button className="w-full sm:w-auto border border-white/40 bg-white/5 backdrop-blur-md text-white px-8 py-4 text-xs tracking-widest font-medium hover:bg-white hover:text-black transition-all">
+          <button className="w-full sm:w-auto border border-white/40 bg-white/5 backdrop-blur-md text-white px-6 py-3 text-[10px] sm:text-xs tracking-widest font-medium hover:bg-white hover:text-black transition-all">
             Collect fine art prints
           </button>
         </div>
