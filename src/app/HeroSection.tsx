@@ -19,7 +19,7 @@ const HeroSection: React.FC = () => {
                 
                 <div className="hidden lg:flex gap-8 text-[9px] uppercase tracking-[0.2em] opacity-70 font-light">
                     {["Featured", "About", "Wildlife", "Landscapes", "Birds", "Prints", "Contact"].map((item) => (
-                         <a key={item} href="#" className="hover:opacity-100 transition-opacity">{item}</a>
+                         <a key={item} href="#" className="hover:opacity-100 transition-opacity uppercase">{item}</a>
                     ))}
                 </div>
 
@@ -28,29 +28,50 @@ const HeroSection: React.FC = () => {
                     <User size={18} strokeWidth={1} className="hidden sm:block cursor-pointer opacity-70 hover:opacity-100" />
                     <ShoppingBag size={18} strokeWidth={1} className="cursor-pointer opacity-70 hover:opacity-100" />
                     
+                    {/* Hamburger Button */}
                     <button 
-                        className="lg:hidden opacity-70 hover:opacity-100"
-                        onClick={() => setIsMenuOpen(!isMenuOpen)}
+                        className="lg:hidden opacity-70 hover:opacity-100 transition-all"
+                        onClick={() => setIsMenuOpen(true)}
                     >
-                        {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                        <Menu size={24} />
                     </button>
                 </div>
             </nav>
 
-            {/* Mobile Menu Overlay */}
+            {/* Mobile Menu Overlay - Updated with Close Button inside */}
             {isMenuOpen && (
-                <div className="fixed inset-0 z-[60] bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center gap-8 text-white lg:hidden">
-                    {["Featured", "Wildlife", "Landscapes", "Prints", "Contact"].map((link) => (
-                        <a key={link} href="#" className="text-2xl font-serif italic tracking-widest uppercase" onClick={() => setIsMenuOpen(false)}>
-                            {link}
-                        </a>
-                    ))}
+                <div className="fixed inset-0 z-[70] bg-black/95 backdrop-blur-xl flex flex-col text-white lg:hidden">
+                    {/* Header inside the menu to hold the Close Button */}
+                    <div className="flex justify-between items-center p-6 md:p-10">
+                        <div className="font-serif text-xl uppercase tracking-tighter italic font-bold">
+                            Isoi Luseka.
+                        </div>
+                        <button 
+                            className="opacity-70 hover:opacity-100 transition-all"
+                            onClick={() => setIsMenuOpen(false)}
+                        >
+                            <X size={28} strokeWidth={1.5} />
+                        </button>
+                    </div>
+
+                    {/* Menu Links */}
+                    <div className="flex-1 flex flex-col items-center justify-center gap-10">
+                        {["Featured", "Wildlife", "Landscapes", "Prints", "Contact"].map((link) => (
+                            <a 
+                                key={link} 
+                                href="#" 
+                                className="text-2xl font-serif italic tracking-widest uppercase hover:opacity-50 transition-opacity" 
+                                onClick={() => setIsMenuOpen(false)}
+                            >
+                                {link}
+                            </a>
+                        ))}
+                    </div>
                 </div>
             )}
 
-            {/* THE SECURITY LAYER: Background Image + Overlays */}
+            {/* THE SECURITY LAYER */}
             <div className="absolute inset-0 z-0 select-none pointer-events-none">
-                {/* 1. The Actual Image */}
                 <Image
                     src={`${IMAGE_BASE}/hero-safari.jpeg`} 
                     alt="Elephant Safari"
@@ -59,8 +80,6 @@ const HeroSection: React.FC = () => {
                     sizes="100vw"
                     className="object-cover opacity-20"
                 />
-                
-                {/* 2. The Transparent Shield (Blocks right-click and dragging) */}
                 <div 
                     className="absolute inset-0 z-10 pointer-events-auto cursor-default" 
                     onContextMenu={(e) => e.preventDefault()}
@@ -70,8 +89,6 @@ const HeroSection: React.FC = () => {
 
             {/* Content Area */}
             <div className="relative z-10 flex-1 flex flex-col justify-center md:justify-between px-6 md:px-20 lg:px-32 pb-20 pointer-events-none">
-                
-                {/* Re-enabling pointer events for buttons/links only */}
                 <div className="flex justify-start pt-12 md:pt-16 pointer-events-auto">
                     <h1 className="font-serif text-white text-2xl md:text-3xl lg:text-4xl uppercase tracking-[0.05em] leading-[1.4] max-w-2xl select-none">
                         Capturing the quiet power <br className="hidden md:block"/>
