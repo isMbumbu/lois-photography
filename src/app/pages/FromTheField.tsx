@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ShoppingBag, ChevronLeft, ChevronRight, ArrowRight, Plus } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
@@ -10,6 +10,7 @@ import { Photo } from "@/types";
 const FromTheField: React.FC = () => {
   const dispatch = useAppDispatch();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL;
   const photos = useAppSelector((state) => state.gallery.photos);
 
@@ -27,10 +28,19 @@ const FromTheField: React.FC = () => {
     dispatch(setPhotos(basePhotos));
   }, [dispatch, IMAGE_BASE]);
 
+  // Track scroll progress for the indicator bar
+  const handleScroll = () => {
+    if (scrollRef.current) {
+      const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
+      const progress = (scrollLeft / (scrollWidth - clientWidth)) * 100;
+      setScrollProgress(progress);
+    }
+  };
+
   const scroll = (direction: "left" | "right") => {
     if (scrollRef.current) {
       const { scrollLeft, clientWidth } = scrollRef.current;
-      const scrollTo = direction === "left" ? scrollLeft - (clientWidth * 0.8) : scrollLeft + (clientWidth * 0.8);
+      const scrollTo = direction === "left" ? scrollLeft - clientWidth : scrollLeft + clientWidth;
       scrollRef.current.scrollTo({ left: scrollTo, behavior: "smooth" });
     }
   };
@@ -39,7 +49,7 @@ const FromTheField: React.FC = () => {
     <section className="bg-[#F9F8F3] py-24 md:py-44 overflow-hidden print:hidden border-t border-black/5">
       
       {/* SECTION HEADER */}
-      <header className="max-w-screen-2xl mx-auto px-8 md:px-20 mb-16 md:mb-24 flex flex-col md:flex-row justify-between items-start md:items-end gap-10">
+      <header className="max-w-screen-2xl mx-auto px-8 md:px-20 mb-12 md:mb-24 flex flex-col md:row justify-between items-start md:items-end gap-10">
         <div className="space-y-6">
           <div className="flex items-center gap-3">
              <span className="w-10 h-[1px] bg-black/20"></span>
@@ -49,14 +59,21 @@ const FromTheField: React.FC = () => {
             From <span className="italic font-light opacity-80">the</span> Field
           </h2>
         </div>
-        <p className="text-[11px] md:text-xs leading-[2.2] opacity-50 max-w-sm font-medium text-black italic">
+        
+        {/* MOBILE SCROLL HINT */}
+        <div className="flex lg:hidden items-center gap-2 opacity-40 animate-pulse">
+          <span className="text-[9px] uppercase tracking-widest font-bold">Swipe to explore</span>
+          <ArrowRight size={12} />
+        </div>
+
+        <p className="hidden md:block text-[11px] md:text-xs leading-[2.2] opacity-50 max-w-sm font-medium text-black italic">
           Moments of stillness captured across the continent. Each piece is available as a limited edition archival print.
         </p>
       </header>
       
       <div className="relative group/section">
         
-        {/* CUSTOM NAVIGATION */}
+        {/* DESKTOP NAVIGATION */}
         <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 z-30 flex justify-between px-10 pointer-events-none">
            <button 
              onClick={() => scroll("left")} 
@@ -74,30 +91,29 @@ const FromTheField: React.FC = () => {
 
         <div 
           ref={scrollRef}
-          className="flex overflow-x-auto gap-12 md:gap-20 px-8 md:px-20 no-scrollbar snap-x snap-mandatory pb-12 cursor-grab active:cursor-grabbing"
+          onScroll={handleScroll}
+          className="flex overflow-x-auto gap-8 md:gap-20 px-8 md:px-20 no-scrollbar snap-x snap-mandatory pb-12 cursor-grab active:cursor-grabbing"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {photos.map((photo, index) => (
             <article 
               key={photo.id} 
-              className="min-w-[80vw] md:min-w-[40vw] lg:min-w-[38vw] flex-shrink-0 snap-center group/card"
+              // min-w-[75vw] allows the next card to "peek" into the screen on mobile
+              className="min-w-[75vw] md:min-w-[40vw] lg:min-w-[38vw] flex-shrink-0 snap-center group/card"
             >
-              {/* IMAGE CONTAINER WITH "GALLERY MAT" BORDER */}
               <div className="aspect-[4/5] md:aspect-[3/4] relative p-3 bg-white border border-black/[0.03] shadow-lg transition-transform duration-700 group-hover/card:-translate-y-2">
                 <div className="relative w-full h-full overflow-hidden">
                   <Image 
                     src={photo.src} 
                     alt={photo.title} 
                     fill 
-                    sizes="(max-width: 768px) 80vw, 40vw"
+                    sizes="(max-width: 768px) 75vw, 40vw"
                     className="object-cover transition-transform duration-[2000ms] group-hover/card:scale-110"
                     priority={index < 2}
                   />
                   
-                  {/* INTERACTIVE OVERLAYS */}
                   <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/card:opacity-100 transition-opacity duration-700 z-20" />
                   
-                  {/* "Add to Collection" Floating Button */}
                   <button className="absolute top-6 right-6 z-30 bg-white/90 backdrop-blur-md p-4 rounded-full scale-0 group-hover/card:scale-100 transition-transform duration-500 hover:bg-black hover:text-white">
                     <Plus size={16} strokeWidth={1} />
                   </button>
@@ -109,13 +125,11 @@ const FromTheField: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Vertical Serial Number */}
                 <div className="absolute -left-4 top-10 rotate-180 [writing-mode:vertical-lr] text-[8px] tracking-[0.5em] text-black/20 font-bold uppercase">
                   No. 00{index + 1} // Archive
                 </div>
               </div>
               
-              {/* DETAILS BLOCK */}
               <div className="mt-10 flex justify-between items-start">
                 <div className="space-y-3">
                   <p className="text-[8px] uppercase tracking-[0.5em] text-black/40 font-bold">
@@ -136,12 +150,20 @@ const FromTheField: React.FC = () => {
         </div>
       </div>
 
-      {/* CUSTOM SCROLL PROGRESS INDICATOR */}
-      <div className="max-w-7xl mx-auto px-20 mt-10 hidden lg:flex items-center gap-4">
-         <span className="text-[8px] tracking-[0.3em] opacity-30 uppercase font-bold">Scroll</span>
+      {/* DYNAMIC PROGRESS INDICATOR */}
+      <div className="max-w-7xl mx-auto px-8 md:px-20 mt-10 flex items-center gap-4">
+         <span className="text-[8px] tracking-[0.3em] opacity-30 uppercase font-bold">
+            {scrollProgress > 95 ? "End of Field" : "Scroll"}
+         </span>
          <div className="h-[1px] flex-1 bg-black/5 relative">
-            <div className="absolute inset-0 bg-black/20 w-1/4 animate-pulse"></div>
+            <div 
+              className="absolute inset-y-0 left-0 bg-black/20 transition-all duration-200 ease-out" 
+              style={{ width: `${scrollProgress}%` }}
+            ></div>
          </div>
+         <span className="text-[8px] tracking-[0.3em] opacity-30 uppercase font-bold">
+            {Math.round(scrollProgress)}%
+         </span>
       </div>
     </section>
   );
