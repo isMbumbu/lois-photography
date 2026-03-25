@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import Image from "next/image";
-import { ShoppingBag, ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
+import { ShoppingBag, ChevronLeft, ChevronRight, ArrowRight, Plus } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { setPhotos } from "@/lib/store";
 import { Photo } from "@/types";
@@ -24,108 +24,124 @@ const FromTheField: React.FC = () => {
       { id: "7", src: `${IMAGE_BASE}/buffallo.jpeg`, title: "The Buffalo", category: "wildlife" },
       { id: "8", src: `${IMAGE_BASE}/yawning_lioness.jpeg`, title: "The Yawn", category: "wildlife" },
     ];
-
-    // Removed the 'expandedMock' logic that was doubling the photos
     dispatch(setPhotos(basePhotos));
   }, [dispatch, IMAGE_BASE]);
 
   const scroll = (direction: "left" | "right") => {
     if (scrollRef.current) {
       const { scrollLeft, clientWidth } = scrollRef.current;
-      const scrollTo = direction === "left" ? scrollLeft - clientWidth : scrollLeft + clientWidth;
+      const scrollTo = direction === "left" ? scrollLeft - (clientWidth * 0.8) : scrollLeft + (clientWidth * 0.8);
       scrollRef.current.scrollTo({ left: scrollTo, behavior: "smooth" });
     }
   };
 
   return (
-    <section className="bg-[#F9F8F3] py-20 md:py-40 overflow-hidden print:hidden">
-      <header className="max-w-7xl mx-auto px-6 md:px-10 mb-10 md:mb-16">
-        <h2 className="font-serif text-3xl md:text-5xl mb-6 italic tracking-tight text-black">
-          From the Field
-        </h2>
-        <p className="text-[12px] md:text-sm leading-[2] opacity-70 max-w-2xl font-light text-black">
-          A selection of images that represent some of the most memorable moments from my journeys.
+    <section className="bg-[#F9F8F3] py-24 md:py-44 overflow-hidden print:hidden border-t border-black/5">
+      
+      {/* SECTION HEADER */}
+      <header className="max-w-screen-2xl mx-auto px-8 md:px-20 mb-16 md:mb-24 flex flex-col md:flex-row justify-between items-start md:items-end gap-10">
+        <div className="space-y-6">
+          <div className="flex items-center gap-3">
+             <span className="w-10 h-[1px] bg-black/20"></span>
+             <span className="text-[9px] tracking-[0.4em] uppercase font-bold text-black/40">The Collection</span>
+          </div>
+          <h2 className="font-serif text-4xl md:text-6xl tracking-tighter text-black leading-none">
+            From <span className="italic font-light opacity-80">the</span> Field
+          </h2>
+        </div>
+        <p className="text-[11px] md:text-xs leading-[2.2] opacity-50 max-w-sm font-medium text-black italic">
+          Moments of stillness captured across the continent. Each piece is available as a limited edition archival print.
         </p>
       </header>
       
-      <div className="relative group">
-        <button 
-          onClick={() => scroll("left")} 
-          aria-label="Scroll Left"
-          className="absolute left-8 top-[35%] z-30 p-5 bg-white/90 backdrop-blur-md border border-black/5 hover:bg-black hover:text-white transition-all rounded-full hidden lg:flex shadow-xl"
-        >
-          <ChevronLeft size={24} strokeWidth={1} />
-        </button>
+      <div className="relative group/section">
+        
+        {/* CUSTOM NAVIGATION */}
+        <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 z-30 flex justify-between px-10 pointer-events-none">
+           <button 
+             onClick={() => scroll("left")} 
+             className="p-6 bg-white/40 backdrop-blur-xl border border-white/20 hover:bg-black hover:text-white transition-all rounded-full pointer-events-auto shadow-sm opacity-0 group-hover/section:opacity-100 hidden lg:flex"
+           >
+             <ChevronLeft size={20} strokeWidth={1} />
+           </button>
+           <button 
+             onClick={() => scroll("right")} 
+             className="p-6 bg-white/40 backdrop-blur-xl border border-white/20 hover:bg-black hover:text-white transition-all rounded-full pointer-events-auto shadow-sm opacity-0 group-hover/section:opacity-100 hidden lg:flex"
+           >
+             <ChevronRight size={20} strokeWidth={1} />
+           </button>
+        </div>
 
         <div 
           ref={scrollRef}
-          className="flex overflow-x-auto gap-6 md:gap-10 px-6 md:px-20 no-scrollbar snap-x snap-mandatory pb-10 cursor-grab active:cursor-grabbing"
+          className="flex overflow-x-auto gap-12 md:gap-20 px-8 md:px-20 no-scrollbar snap-x snap-mandatory pb-12 cursor-grab active:cursor-grabbing"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {photos.map((photo, index) => (
             <article 
               key={photo.id} 
-              /* FIX: added 'flex-shrink-0'. 
-                This prevents the browser from squishing images to 0px width in a flex row.
-              */
-              className="min-w-[85vw] md:min-w-[45vw] lg:min-w-[40vw] flex-shrink-0 snap-start group/card"
+              className="min-w-[80vw] md:min-w-[40vw] lg:min-w-[38vw] flex-shrink-0 snap-center group/card"
             >
-              <div className="aspect-[3/2] relative overflow-hidden bg-zinc-200">
-                <Image 
-                  src={photo.src} 
-                  alt={`${photo.title} - ${photo.category} photography`} 
-                  fill 
-                  /* FIX: Improved sizes for better CDN delivery. 
-                  */
-                  sizes="(max-width: 768px) 85vw, (max-width: 1200px) 45vw, 40vw"
-                  className="object-cover transition-transform duration-1000 group-hover/card:scale-105"
-                  /* FIX: Only use priority for images visible on page load (first 2).
-                  */
-                  priority={index < 2}
-                />
-                
-                <div 
-                  className="absolute inset-0 z-10"
-                  onContextMenu={(e) => e.preventDefault()}
-                  onDragStart={(e) => e.preventDefault()}
-                />
-
-                <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/card:opacity-100 transition-opacity duration-500 flex items-center justify-center z-20">
-                  <button className="bg-white text-black text-[9px] tracking-[0.4em] uppercase py-4 px-8 flex items-center gap-4 hover:bg-black hover:text-white transition-all">
-                    Checkout Print <ShoppingBag size={14} />
+              {/* IMAGE CONTAINER WITH "GALLERY MAT" BORDER */}
+              <div className="aspect-[4/5] md:aspect-[3/4] relative p-3 bg-white border border-black/[0.03] shadow-lg transition-transform duration-700 group-hover/card:-translate-y-2">
+                <div className="relative w-full h-full overflow-hidden">
+                  <Image 
+                    src={photo.src} 
+                    alt={photo.title} 
+                    fill 
+                    sizes="(max-width: 768px) 80vw, 40vw"
+                    className="object-cover transition-transform duration-[2000ms] group-hover/card:scale-110"
+                    priority={index < 2}
+                  />
+                  
+                  {/* INTERACTIVE OVERLAYS */}
+                  <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/card:opacity-100 transition-opacity duration-700 z-20" />
+                  
+                  {/* "Add to Collection" Floating Button */}
+                  <button className="absolute top-6 right-6 z-30 bg-white/90 backdrop-blur-md p-4 rounded-full scale-0 group-hover/card:scale-100 transition-transform duration-500 hover:bg-black hover:text-white">
+                    <Plus size={16} strokeWidth={1} />
                   </button>
+
+                  <div className="absolute bottom-10 left-0 right-0 z-30 px-10 translate-y-10 opacity-0 group-hover/card:translate-y-0 group-hover/card:opacity-100 transition-all duration-700">
+                    <button className="w-full bg-white text-black text-[9px] tracking-[0.4em] uppercase py-5 flex items-center justify-center gap-4 hover:bg-black hover:text-white transition-colors">
+                      Acquire Print <ShoppingBag size={12} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Vertical Serial Number */}
+                <div className="absolute -left-4 top-10 rotate-180 [writing-mode:vertical-lr] text-[8px] tracking-[0.5em] text-black/20 font-bold uppercase">
+                  No. 00{index + 1} // Archive
                 </div>
               </div>
               
-              <div className="mt-8 md:mt-10 flex justify-between items-end border-b border-black/10 pb-4">
-                <div className="space-y-1">
-                  <h3 className="font-serif italic text-xl md:text-2xl opacity-90 uppercase tracking-widest text-black">
+              {/* DETAILS BLOCK */}
+              <div className="mt-10 flex justify-between items-start">
+                <div className="space-y-3">
+                  <p className="text-[8px] uppercase tracking-[0.5em] text-black/40 font-bold">
+                    {photo.category} // Edition 01
+                  </p>
+                  <h3 className="font-serif italic text-2xl md:text-3xl text-black/90">
                     {photo.title}
                   </h3>
-                  <p className="text-[9px] uppercase tracking-[0.3em] opacity-40 text-black">
-                    {photo.category} / Photography
-                  </p>
                 </div>
-                <button className="text-[9px] uppercase tracking-[0.4em] flex items-center gap-3 hover:gap-6 transition-all duration-500 text-black">
-                  Details <ArrowRight size={14} />
+                
+                <button className="group/btn flex flex-col items-end gap-2">
+                  <span className="text-[8px] uppercase tracking-[0.4em] text-black/30 group-hover/btn:text-black transition-colors">View Details</span>
+                  <div className="w-8 h-[1px] bg-black/10 group-hover/btn:w-16 group-hover/btn:bg-black transition-all duration-700"></div>
                 </button>
               </div>
             </article>
           ))}
         </div>
-
-        <button 
-          onClick={() => scroll("right")} 
-          aria-label="Scroll Right"
-          className="absolute right-8 top-[35%] z-30 p-5 bg-white/90 backdrop-blur-md border border-black/5 hover:bg-black hover:text-white transition-all rounded-full hidden lg:flex shadow-xl"
-        >
-          <ChevronRight size={24} strokeWidth={1} />
-        </button>
       </div>
 
-      <div className="flex justify-center gap-2 mt-4 lg:hidden">
-        <div className="w-8 h-[1px] bg-black/40"></div>
-        <div className="w-4 h-[1px] bg-black/10"></div>
+      {/* CUSTOM SCROLL PROGRESS INDICATOR */}
+      <div className="max-w-7xl mx-auto px-20 mt-10 hidden lg:flex items-center gap-4">
+         <span className="text-[8px] tracking-[0.3em] opacity-30 uppercase font-bold">Scroll</span>
+         <div className="h-[1px] flex-1 bg-black/5 relative">
+            <div className="absolute inset-0 bg-black/20 w-1/4 animate-pulse"></div>
+         </div>
       </div>
     </section>
   );
