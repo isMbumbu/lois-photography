@@ -3,13 +3,13 @@
 import { useEffect, useRef } from "react";
 import Image from "next/image";
 import { Search, User, ShoppingBag, Instagram } from "lucide-react";
-import FromTheField from "@/app/FromTheField";
-import HeroSection from "@/app/HeroSection";
-import SignatureWorks from "@/app/SignatureWorks";
-import TheJourney from "@/app/TheJourney";
-import FineArtPrints from "@/app/FineArtPrints";
-import BringTheWild from "@/app/BringTheWild";
-import Footer from "@/app/Footer";
+import FromTheField from "@/app/pages/FromTheField";
+import HeroSection from "@/app/pages/HeroSection";
+import SignatureWorks from "@/app/pages/SignatureWorks";
+import TheJourney from "@/app/pages/TheJourney";
+import FineArtPrints from "@/app/pages/FineArtPrints";
+import BringTheWild from "@/app/pages/BringTheWild";
+import Footer from "@/app/pages/Footer";
 
 
 export default function Home() {

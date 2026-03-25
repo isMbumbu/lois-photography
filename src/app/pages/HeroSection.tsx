@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
+import Link from "next/link"; // Required for client-side navigation
 import { Search, ShoppingBag, Menu, X, User } from "lucide-react";
 
 const HeroSection: React.FC = () => {
@@ -16,16 +17,20 @@ const HeroSection: React.FC = () => {
 
       {/* NAVBAR */}
       <nav className="relative z-50 flex justify-between items-center px-6 md:px-20 py-6 md:py-10 text-white shrink-0">
-        <div className="font-serif text-xl md:text-2xl tracking-tighter italic font-semibold cursor-pointer">
+        <Link href="/" className="font-serif text-xl md:text-2xl tracking-tighter italic font-semibold cursor-pointer">
           Isoi Luseka.
-        </div>
+        </Link>
 
         {/* Desktop Links */}
         <div className="hidden lg:flex gap-10 text-[9px] uppercase tracking-[0.4em] opacity-40 font-bold">
           {["Featured", "Wildlife", "Landscapes", "Prints", "Contact"].map((item) => (
-            <a key={item} href="#" className="hover:opacity-100 transition-opacity underline-offset-8 hover:underline decoration-white/20">
+            <Link 
+              key={item} 
+              href={item === "Wildlife" || item === "Featured" ? "/pages/gallery" : "#"} 
+              className="hover:opacity-100 transition-opacity underline-offset-8 hover:underline decoration-white/20"
+            >
               {item}
-            </a>
+            </Link>
           ))}
         </div>
 
@@ -36,12 +41,12 @@ const HeroSection: React.FC = () => {
           </div>
           
           {/* Desktop Login */}
-          <div className="hidden md:flex items-center gap-3 cursor-pointer group">
+          <Link href="/login" className="hidden md:flex items-center gap-3 cursor-pointer group">
              <User size={18} strokeWidth={1.5} className="opacity-40 group-hover:opacity-100 transition-opacity" />
              <span className="text-[8px] tracking-[0.3em] uppercase font-bold opacity-30 group-hover:opacity-100 transition-all">
                 Client Access
              </span>
-          </div>
+          </Link>
 
           {/* Mobile Menu Trigger */}
           <button className="lg:hidden opacity-70 hover:opacity-100 transition-opacity" onClick={() => setIsMenuOpen(true)}>
@@ -50,7 +55,7 @@ const HeroSection: React.FC = () => {
         </div>
       </nav>
 
-      {/* MOBILE MENU - Now includes Login */}
+      {/* MOBILE MENU */}
       {isMenuOpen && (
         <div className="fixed inset-0 z-[70] bg-[#080808] flex flex-col text-white lg:hidden animate-fadeIn">
           <div className="flex justify-between items-center p-8 border-b border-white/5">
@@ -63,19 +68,28 @@ const HeroSection: React.FC = () => {
           {/* Main Links */}
           <div className="flex-1 flex flex-col items-center justify-center gap-8 text-3xl font-serif italic tracking-tight">
             {["Featured", "Wildlife", "Landscapes", "Prints", "Contact"].map((link) => (
-              <a key={link} href="#" onClick={() => setIsMenuOpen(false)} className="active:opacity-40 transition-opacity">
+              <Link 
+                key={link} 
+                href={link === "Wildlife" || link === "Featured" ? "/pages/gallery" : "#"} 
+                onClick={() => setIsMenuOpen(false)} 
+                className="active:opacity-40 transition-opacity"
+              >
                 {link}
-              </a>
+              </Link>
             ))}
           </div>
 
           {/* Mobile Login Footer */}
           <div className="p-12 border-t border-white/5 bg-white/5 flex flex-col items-center gap-4">
             <p className="text-[8px] tracking-[0.4em] uppercase opacity-40 font-bold">Private Gallery</p>
-            <button className="flex items-center gap-3 px-8 py-4 border border-white/20 rounded-full group active:bg-white active:text-black transition-all">
+            <Link 
+              href="/login" 
+              onClick={() => setIsMenuOpen(false)}
+              className="flex items-center gap-3 px-8 py-4 border border-white/20 rounded-full group active:bg-white active:text-black transition-all"
+            >
               <User size={16} strokeWidth={1.5} />
               <span className="text-[10px] tracking-[0.2em] uppercase font-bold">Client Access</span>
-            </button>
+            </Link>
           </div>
         </div>
       )}
@@ -89,7 +103,6 @@ const HeroSection: React.FC = () => {
               fill
               priority
               quality={100}
-              /* Shifted to 98% to ignore the safari truck on the left and show elephants */
               className="object-cover object-[98%_center] md:object-center saturate-[1.05] contrast-[1.02]"
             />
         </div>
@@ -113,9 +126,13 @@ const HeroSection: React.FC = () => {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4">
-            <button className="px-10 py-5 bg-white text-black text-[10px] tracking-[0.4em] font-bold uppercase transition-all active:scale-95 shadow-2xl">
+            {/* CTA NAVIGATION */}
+            <Link 
+              href="/pages/gallery" 
+              className="px-10 py-5 bg-white text-black text-[10px] tracking-[0.4em] font-bold uppercase transition-all active:scale-95 shadow-2xl text-center"
+            >
                Explore Gallery
-            </button>
+            </Link>
             <button className="px-10 py-5 border border-white/20 text-white text-[10px] tracking-[0.4em] font-bold uppercase backdrop-blur-md hover:bg-white/10 active:scale-95 transition-all">
                Fine Art Prints
             </button>
