@@ -3,13 +3,17 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Search, ShoppingBag, Menu, X, User } from "lucide-react";
+import { useAppDispatch, useAppSelector } from "@/hooks/store";
+import { toggleCart } from "@/lib/features/cartSlice";
+import { motion, AnimatePresence } from "framer-motion";
 
-interface NavbarProps {
-  cartCount?: number;
-}
-
-const Navbar: React.FC<NavbarProps> = ({ cartCount = 0 }) => {
+const Navbar: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const dispatch = useAppDispatch();
+  
+  // Get actual cart data from Redux
+  const { items } = useAppSelector((state) => state.cart);
+  const cartCount = items.length;
 
   return (
     <>
@@ -23,12 +27,13 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount = 0 }) => {
           Isoi Luseka.
         </Link>
 
-        {/* DESKTOP LINKS - Subtle Opacity */}
+        {/* DESKTOP LINKS */}
         <div className="hidden lg:flex gap-10 text-[9px] uppercase tracking-[0.4em] font-bold">
           {["Featured", "Wildlife", "Landscapes", "Prints", "Contact"].map((item) => (
             <Link 
               key={item} 
-              href={item === "Wildlife" || item === "Featured" ? "/pages/gallery" : "#"} 
+              // Updated to /gallery to match the clean routing fix we discussed
+              href={item === "Wildlife" || item === "Featured" ? "/gallery" : "#"} 
               className="opacity-40 hover:opacity-100 transition-opacity underline-offset-8 hover:underline decoration-white/20"
             >
               {item}
@@ -41,19 +46,22 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount = 0 }) => {
           <div className="flex items-center gap-4 md:gap-6 pr-0 md:pr-4 md:border-r border-white/10">
             <Search size={18} strokeWidth={1.5} className="opacity-50 hover:opacity-100 transition-opacity cursor-pointer" />
             
-            {/* CART ICON WITH COUNTER */}
-            <div className="relative group cursor-pointer">
-              <ShoppingBag size={18} strokeWidth={1.5} className="opacity-50 group-hover:opacity-100 transition-opacity" />
+            {/* CART ICON - Now opens the Sidebar */}
+            <button 
+              onClick={() => dispatch(toggleCart())}
+              className="relative group cursor-pointer border-none bg-transparent p-0"
+            >
+              <ShoppingBag size={18} strokeWidth={1.5} className="opacity-50 group-hover:opacity-100 transition-opacity text-white" />
               {cartCount > 0 && (
-                <span className="absolute -top-2 -right-2 bg-white text-black text-[8px] font-bold w-4 h-4 rounded-full flex items-center justify-center animate-fadeIn">
+                <span className="absolute -top-2 -right-2 bg-white text-black text-[8px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
                   {cartCount}
                 </span>
               )}
-            </div>
+            </button>
           </div>
           
           {/* CLIENT ACCESS */}
-          <Link href="/login" className="hidden md:flex items-center gap-3 cursor-pointer group">
+          <Link href="/login" className="hidden md:flex items-center gap-3 cursor-pointer group text-white">
              <User size={18} strokeWidth={1.5} className="opacity-40 group-hover:opacity-100 transition-opacity" />
              <span className="text-[8px] tracking-[0.3em] uppercase font-bold opacity-30 group-hover:opacity-100 transition-all">
                 Client Access
@@ -61,58 +69,55 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount = 0 }) => {
           </Link>
 
           {/* MOBILE TOGGLE */}
-          <button className="lg:hidden opacity-70 hover:opacity-100 transition-opacity" onClick={() => setIsMenuOpen(true)}>
+          <button className="lg:hidden opacity-70 hover:opacity-100 transition-opacity text-white" onClick={() => setIsMenuOpen(true)}>
             <Menu size={24} strokeWidth={1.5} />
           </button>
         </div>
       </nav>
 
-      {/* FULL-SCREEN MOBILE OVERLAY */}
-      {isMenuOpen && (
-        <div className="fixed inset-0 z-[110] bg-[#080808] flex flex-col text-white animate-fadeIn">
-          <div className="flex justify-between items-center p-8 border-b border-white/5">
-            <div className="font-serif text-xl italic tracking-tighter">Isoi Luseka.</div>
-            <button onClick={() => setIsMenuOpen(false)}>
-              <X size={32} strokeWidth={1} />
-            </button>
-          </div>
-          
-          <div className="flex-1 flex flex-col items-center justify-center gap-10 text-4xl md:text-6xl font-serif italic tracking-tight">
-            {["Home", "Featured", "Wildlife", "Landscapes", "Prints", "Contact"].map((link) => (
+      {/* MOBILE MENU OVERLAY */}
+      <AnimatePresence>
+        {isMenuOpen && (
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="fixed inset-0 z-[110] bg-[#080808] flex flex-col text-white"
+          >
+            <div className="flex justify-between items-center p-8 border-b border-white/5">
+              <div className="font-serif text-xl italic tracking-tighter">Isoi Luseka.</div>
+              <button onClick={() => setIsMenuOpen(false)}>
+                <X size={32} strokeWidth={1} />
+              </button>
+            </div>
+            
+            <div className="flex-1 flex flex-col items-center justify-center gap-10 text-4xl md:text-6xl font-serif italic tracking-tight">
+              {["Home", "Featured", "Wildlife", "Landscapes", "Prints", "Contact"].map((link) => (
+                <Link 
+                  key={link} 
+                  href={link === "Home" ? "/" : link === "Wildlife" || link === "Featured" ? "/gallery" : "#"} 
+                  onClick={() => setIsMenuOpen(false)} 
+                  className="hover:opacity-40 transition-opacity"
+                >
+                  {link}
+                </Link>
+              ))}
+            </div>
+
+            <div className="p-12 border-t border-white/5 bg-white/5 flex flex-col items-center gap-4">
+              <p className="text-[8px] tracking-[0.4em] uppercase opacity-40 font-bold">Private Gallery Access</p>
               <Link 
-                key={link} 
-                href={link === "Home" ? "/" : link === "Wildlife" || link === "Featured" ? "/pages/gallery" : "#"} 
-                onClick={() => setIsMenuOpen(false)} 
-                className="hover:opacity-40 transition-opacity"
+                href="/login" 
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center gap-3 px-10 py-4 border border-white/20 rounded-full group hover:bg-white hover:text-black transition-all"
               >
-                {link}
+                <User size={16} strokeWidth={1.5} />
+                <span className="text-[10px] tracking-[0.2em] uppercase font-bold">Sign In</span>
               </Link>
-            ))}
-          </div>
-
-          <div className="p-12 border-t border-white/5 bg-white/5 flex flex-col items-center gap-4">
-            <p className="text-[8px] tracking-[0.4em] uppercase opacity-40 font-bold">Private Gallery Access</p>
-            <Link 
-              href="/login" 
-              onClick={() => setIsMenuOpen(false)}
-              className="flex items-center gap-3 px-10 py-4 border border-white/20 rounded-full group hover:bg-white hover:text-black transition-all"
-            >
-              <User size={16} strokeWidth={1.5} />
-              <span className="text-[10px] tracking-[0.2em] uppercase font-bold">Sign In</span>
-            </Link>
-          </div>
-        </div>
-      )}
-
-      <style jsx global>{`
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        .animate-fadeIn {
-          animation: fadeIn 0.4s ease-out forwards;
-        }
-      `}</style>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 };
