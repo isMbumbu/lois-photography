@@ -28,7 +28,7 @@ const Navbar: React.FC = () => {
 
         {/* DESKTOP LINKS - Reset to 9px, but kept font-bold and increased tracking to 0.5em */}
         <div className="hidden lg:flex gap-10 text-[9px] uppercase tracking-[0.5em] font-bold drop-shadow-sm">
-          {["Featured", "Wildlife", "Landscapes", "Prints", "Contact"].map((item) => (
+          {["Featured", "Categories" , "Prints", "Contact"].map((item) => (
             <Link 
               key={item} 
               href={item === "Wildlife" || item === "Featured" ? "/gallery" : "#"} 
@@ -87,7 +87,7 @@ const Navbar: React.FC = () => {
             </div>
             
             <div className="flex-1 flex flex-col items-center justify-center gap-10 text-4xl font-serif italic tracking-tight">
-              {["Home", "Featured", "Wildlife", "Landscapes", "Prints", "Contact"].map((link) => (
+              {["Home", "Featured", "Categories", "Prints", "Contact"].map((link) => (
                 <Link 
                   key={link} 
                   href={link === "Home" ? "/" : "/gallery"} 

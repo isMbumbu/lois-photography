@@ -10,6 +10,7 @@ import TheJourney from "@/app/pages/TheJourney";
 import FineArtPrints from "@/app/pages/FineArtPrints";
 import BringTheWild from "@/app/pages/BringTheWild";
 import Footer from "@/app/pages/Footer";
+import Category from "@/app/pages/category";
 
 
 export default function Home() {
@@ -49,6 +50,7 @@ export default function Home() {
       <FromTheField />
       <TheJourney />
       <FineArtPrints />
+      <Category />
       <BringTheWild />
       <Footer />
     </div>
