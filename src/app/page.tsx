@@ -11,6 +11,7 @@ import FineArtPrints from "@/app/pages/FineArtPrints";
 import BringTheWild from "@/app/pages/BringTheWild";
 import Footer from "@/app/pages/Footer";
 import Category from "@/app/pages/category";
+import ScrollIndicator from "@/components/ScrollIndicator";
 
 
 export default function Home() {
@@ -45,14 +46,17 @@ export default function Home() {
       {/* 3. The Global Invisible Shield */}
       <div className="fixed inset-0 z-[9999] pointer-events-none select-none print:hidden" />
       
+      <section className="relative h-screen w-full">
       <HeroSection />
-      <SignatureWorks />
+      <ScrollIndicator /><SignatureWorks />
       <FromTheField />
       <TheJourney />
       <FineArtPrints />
       <Category />
       <BringTheWild />
       <Footer />
+      </section>
+      
     </div>
   );
 }
