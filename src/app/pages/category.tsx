@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react"; // Added useState
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -8,6 +8,13 @@ import Navbar from "@/components/Navbar";
 
 const CollectionsPage = () => {
   const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL || "";
+  
+  // Track loading state for a polished "fade-in" effect
+  const [loadedImages, setLoadedImages] = useState<Record<string, boolean>>({});
+
+  const handleImageLoad = (id: string) => {
+    setLoadedImages((prev) => ({ ...prev, [id]: true }));
+  };
 
   const collections = [
     {
@@ -68,25 +75,31 @@ const CollectionsPage = () => {
 
         {/* UNIFORM CARD GRID */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-16">
-          {collections.map((col) => (
+          {collections.map((col, index) => (
             <Link 
               key={col.id} 
               href={`/gallery?category=${col.id}`}
               className="group flex flex-col space-y-6"
             >
               {/* IMAGE CARD */}
-              <div className="relative aspect-[4/5] overflow-hidden bg-neutral-200">
+              <div className="relative aspect-[4/5] overflow-hidden bg-black/5">
                 <Image 
                   src={`${IMAGE_BASE}${col.image}`} 
                   alt={col.title} 
                   fill 
-                  className="object-cover transition-transform duration-[1.5s] cubic-bezier(0.2, 0.8, 0.2, 1) group-hover:scale-110"
+                  // 1. Priority: Only for the first 2 images (above the fold)
+                  priority={index < 2}
+                  // 2. Performance: Browser handles resizing
+                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                  onLoad={() => handleImageLoad(col.id)}
+                  className={`
+                    object-cover transition-all duration-[1.5s] ease-out group-hover:scale-110
+                    ${loadedImages[col.id] ? "opacity-100 blur-0" : "opacity-0 blur-md"}
+                  `}
                 />
                 
-                {/* OVERLAY ON HOVER */}
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-500" />
                 
-                {/* NEW TAG */}
                 {col.isNew && (
                   <div className="absolute top-6 right-6 z-10">
                     <span className="bg-black text-white text-[8px] font-bold uppercase tracking-[0.3em] px-4 py-2 rounded-full">
@@ -95,7 +108,6 @@ const CollectionsPage = () => {
                   </div>
                 )}
 
-                {/* THE "PLUS" ICON REVEAL */}
                 <div className="absolute bottom-8 right-8 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-y-4 group-hover:translate-y-0">
                   <div className="bg-white/90 backdrop-blur-md p-4 rounded-full text-black shadow-xl">
                     <Plus size={20} />
