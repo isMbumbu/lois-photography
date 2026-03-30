@@ -28,7 +28,6 @@ const FromTheField: React.FC = () => {
     dispatch(setPhotos(basePhotos));
   }, [dispatch, IMAGE_BASE]);
 
-  // Track scroll progress for the indicator bar
   const handleScroll = () => {
     if (scrollRef.current) {
       const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
@@ -49,7 +48,7 @@ const FromTheField: React.FC = () => {
     <section className="bg-[#F9F8F3] py-24 md:py-44 overflow-hidden print:hidden border-t border-black/5">
       
       {/* SECTION HEADER */}
-      <header className="max-w-screen-2xl mx-auto px-8 md:px-20 mb-12 md:mb-24 flex flex-col md:row justify-between items-start md:items-end gap-10">
+      <header className="max-w-screen-2xl mx-auto px-8 md:px-20 mb-12 md:mb-24 flex flex-col md:flex-row justify-between items-start md:items-end gap-10">
         <div className="space-y-6">
           <div className="flex items-center gap-3">
              <span className="w-10 h-[1px] bg-black/20"></span>
@@ -60,7 +59,6 @@ const FromTheField: React.FC = () => {
           </h2>
         </div>
         
-        {/* MOBILE SCROLL HINT */}
         <div className="flex lg:hidden items-center gap-2 opacity-40 animate-pulse">
           <span className="text-[9px] uppercase tracking-widest font-bold">Swipe to explore</span>
           <ArrowRight size={12} />
@@ -98,18 +96,21 @@ const FromTheField: React.FC = () => {
           {photos.map((photo, index) => (
             <article 
               key={photo.id} 
-              // min-w-[75vw] allows the next card to "peek" into the screen on mobile
               className="min-w-[75vw] md:min-w-[40vw] lg:min-w-[38vw] flex-shrink-0 snap-center group/card"
             >
               <div className="aspect-[4/5] md:aspect-[3/4] relative p-3 bg-white border border-black/[0.03] shadow-lg transition-transform duration-700 group-hover/card:-translate-y-2">
-                <div className="relative w-full h-full overflow-hidden">
+                <div className="relative w-full h-full overflow-hidden bg-zinc-100">
                   <Image 
                     src={photo.src} 
                     alt={photo.title} 
                     fill 
                     sizes="(max-width: 768px) 75vw, 40vw"
                     className="object-cover transition-transform duration-[2000ms] group-hover/card:scale-110"
+                    // Lazy Loading implementation:
+                    // Priority for above-the-fold content (first 2 images)
                     priority={index < 2}
+                    // Explicit lazy loading for images further down the horizontal scroll
+                    loading={index < 2 ? undefined : "lazy"}
                   />
                   
                   <div className="absolute inset-0 bg-black/20 opacity-0 group-hover/card:opacity-100 transition-opacity duration-700 z-20" />
