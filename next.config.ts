@@ -1,8 +1,5 @@
-import type { NextConfig } from "next";
-
 const nextConfig: NextConfig = {
   images: {
-    // Allows Next.js to optimize images from these specific sources
     remotePatterns: [
       {
         protocol: 'https',
@@ -10,8 +7,8 @@ const nextConfig: NextConfig = {
         pathname: '/uploads/**',
       },
       {
-        protocol: 'http',
-        hostname: 'isoi-photography.co.ke',
+        protocol: 'https',
+        hostname: 'www.isoi-photography.co.ke', // Added this
         pathname: '/uploads/**',
       },
       {
