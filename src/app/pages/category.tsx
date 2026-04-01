@@ -135,7 +135,8 @@ const CollectionsPage = () => {
                 <p className="font-serif text-xl italic">info@isoi-photography.co.ke</p>
             </div>
             <p className="font-serif text-sm italic text-black/40 max-w-sm text-center">
-                Each print is produced on museum-quality archival paper, hand-checked for the depth of color and detail.
+                Each print is produced on museum-quality archival paper,
+                 hand-checked for the depth of color and detail.
             </p>
         </footer>
       </main>
