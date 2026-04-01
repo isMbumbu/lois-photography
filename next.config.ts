@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
         pathname: '/uploads/**',
       },
     ],
+    // top-level qualities
+    qualities: [75, 85, 100],
   },
 };
 
