@@ -2,9 +2,9 @@
 
 import React from "react";
 import Image from 'next/image';
+import { getImageUrl } from "@/services/api";
 
 const TheJourney: React.FC = () => {
-    const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL;
 
     return (
         <section className="bg-white py-24 md:py-48 px-8 md:px-20 border-y border-zinc-50 overflow-hidden print:hidden">
@@ -16,9 +16,10 @@ const TheJourney: React.FC = () => {
                     <div className="relative aspect-[3/4] w-full max-w-[480px] p-4 bg-white shadow-[0_30px_60px_-15px_rgba(0,0,0,0.1)] border border-zinc-100 transition-all duration-1000 group-hover/journey:shadow-[0_40px_80px_-15px_rgba(0,0,0,0.15)]">
                         <div className="relative w-full h-full overflow-hidden bg-zinc-50">
                             <Image 
-                                src={`${IMAGE_BASE}/journey.jpeg`} 
+                                src={getImageUrl("the-journey-1775630697.jpeg")} 
                                 alt="The Journey - Nature Photography by Isoi Luseka" 
                                 fill 
+                                unoptimized
                                 sizes="(max-width: 1024px) 90vw, 40vw"
                                 className="object-cover transition-transform duration-[4000ms] ease-out group-hover/journey:scale-110" 
                                 priority

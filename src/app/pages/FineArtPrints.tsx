@@ -2,9 +2,9 @@
 
 import React from "react";
 import Image from 'next/image';
+import { getImageUrl } from "@/services/api";
 
 const FineArtPrints: React.FC = () => {
-    const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL;
 
     return (
         <section className="bg-[#111111] py-24 md:py-48 px-8 text-[#F9F8F3] overflow-hidden">
@@ -18,9 +18,10 @@ const FineArtPrints: React.FC = () => {
                     <div className="relative bg-white p-8 md:p-14 shadow-[0_50px_100px_-20px_rgba(0,0,0,0.6)] transition-transform duration-1000 group-hover/frame:-rotate-1">
                         <div className="relative aspect-[3/2] overflow-hidden shadow-[inset_0_0_20px_rgba(0,0,0,0.1)] bg-zinc-100">
                             <Image 
-                                src={`${IMAGE_BASE}/kilimanjaro.png`} 
+                                src={getImageUrl("kilimanjaro-1775630578.jpeg")} 
                                 alt="Fine Art Print" 
                                 fill 
+                                unoptimized
                                 sizes="(max-width: 1024px) 90vw, 60vw"
                                 className="object-cover select-none transition-transform duration-[4000ms] group-hover/frame:scale-110" 
                                 onContextMenu={(e) => e.preventDefault()}

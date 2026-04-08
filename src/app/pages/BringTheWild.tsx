@@ -2,18 +2,19 @@
 
 import React from "react";
 import Image from 'next/image';
+import { getImageUrl } from "@/services/api";
 
 const BringTheWild: React.FC = () => {
-    const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL;
 
     return (
         <section className="relative h-[100svh] w-full flex items-center justify-center overflow-hidden text-center px-6 md:px-8 bg-black print:hidden group/section">
             
             {/* Background Image - Cleaned up Filters */}
             <Image 
-                src={`${IMAGE_BASE}/elephants_walking.png`} 
+                src={getImageUrl("elephant-sky-horizon-1775630551.jpeg")} 
                 alt="Elephants walking across the savannah" 
                 fill 
+                unoptimized
                 sizes="100vw"
                 /* REPLACED: Removed heavy brightness, added subtle contrast */
                 className="object-cover contrast-[1.05] saturate-[1.1] select-none pointer-events-none transition-transform duration-[10s] ease-out group-hover/section:scale-110"

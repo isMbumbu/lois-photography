@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'www.isoi-photography.co.ke', // Added this
+        hostname: 'api.isoi-photography.co.ke', // Added this
         pathname: '/uploads/**',
       },
       {

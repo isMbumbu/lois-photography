@@ -2,9 +2,9 @@
 
 import React from "react";
 import Image from 'next/image';
+import { getImageUrl } from "@/services/api";
 
 const SignatureWorks: React.FC = () => {
-    const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL;
 
     const ImageShield = ({ children }: { children: React.ReactNode }) => (
         <div className="relative w-full h-full group/shield overflow-hidden">
@@ -43,9 +43,10 @@ const SignatureWorks: React.FC = () => {
                         <div className="relative w-64 h-80 md:w-72 md:h-96 p-4 bg-[#111] border border-white/5 shadow-2xl transform -rotate-1 hover:rotate-0 transition-transform duration-1000">
                             <ImageShield>
                                 <Image 
-                                    src={`${IMAGE_BASE}/white_bird_river.jpeg`} 
+                                    src={getImageUrl("bird-1775630378.jpeg")} 
                                     alt="White Bird Detail" 
                                     fill 
+                                    unoptimized
                                     sizes="300px"
                                     className="object-cover grayscale hover:grayscale-0 transition-all duration-1000 scale-110 group-hover/shield:scale-100"
                                 />
@@ -83,9 +84,10 @@ const SignatureWorks: React.FC = () => {
                         <div className="relative aspect-[4/5] w-[85vw] max-w-[500px] rounded-t-[250px] overflow-hidden border border-white/10 shadow-[0_40px_100px_rgba(0,0,0,0.9)]">
                             <ImageShield>
                                 <Image 
-                                    src={`${IMAGE_BASE}/ocean_landscape.jpeg`} 
+                                    src={getImageUrl("oceanic-landscape-1775630660.jpeg")} 
                                     alt="Signature Landscape" 
                                     fill 
+                                    unoptimized
                                     priority
                                     sizes="(max-width: 1024px) 80vw, 50vw"
                                     className="object-cover transition-transform duration-[3000ms] group-hover/main:scale-110"

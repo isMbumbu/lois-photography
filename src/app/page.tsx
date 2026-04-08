@@ -1,28 +1,31 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import Image from "next/image";
+import { useEffect } from "react";
+import dynamic from 'next/dynamic'; // 1. Import dynamic
 import { Search, User, ShoppingBag, Instagram } from "lucide-react";
-import FromTheField from "@/app/pages/FromTheField";
+
+// 2. Load Gallery & Journey dynamically with SSR disabled
+const FromTheField = dynamic(() => import("@/app/pages/FromTheField"), { 
+  ssr: false,
+  loading: () => <div className="h-[60vh] bg-[#F9F8F3] animate-pulse" />
+});
+
+const TheJourney = dynamic(() => import("@/app/pages/TheJourney"), { ssr: false });
+
+// Standard imports for static sections
 import HeroSection from "@/app/pages/HeroSection";
 import SignatureWorks from "@/app/pages/SignatureWorks";
-import TheJourney from "@/app/pages/TheJourney";
 import FineArtPrints from "@/app/pages/FineArtPrints";
 import BringTheWild from "@/app/pages/BringTheWild";
 import Footer from "@/app/pages/Footer";
 import Category from "@/app/pages/category";
 import ScrollIndicator from "@/components/ScrollIndicator";
 
-
 export default function Home() {
-
   useEffect(() => {
-    // 1. Disable Right-Click globally
     const handleContextMenu = (e: MouseEvent) => e.preventDefault();
     
-    // 2. Disable Keyboard Shortcuts (Inspect Element, Save Page, etc.)
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Blocks Ctrl+S, Ctrl+U (View Source), and F12/Ctrl+Shift+I (Inspect)
       if (
         (e.ctrlKey && (e.key === 's' || e.key === 'u')) ||
         e.key === 'F12' ||
@@ -43,20 +46,23 @@ export default function Home() {
 
   return (
     <div className="flex flex-col min-h-screen bg-[#F9F8F3] text-[#1A1A1A] antialiased selection:bg-none">
-      {/* 3. The Global Invisible Shield */}
       <div className="fixed inset-0 z-[9999] pointer-events-none select-none print:hidden" />
       
-      <section className="relative h-screen w-full">
-      <HeroSection />
-      <ScrollIndicator /><SignatureWorks />
-      <FromTheField />
-      <TheJourney />
-      <FineArtPrints />
-      <Category />
-      <BringTheWild />
-      <Footer />
-      </section>
-      
+      {/* Note: Changed from <section> to <main> or <div>. 
+          Wrapping multiple sections in a single <section> h-screen 
+          can sometimes cause height clipping issues.
+      */}
+      <main className="relative w-full">
+        <HeroSection />
+        <ScrollIndicator />
+        <SignatureWorks />
+        <FromTheField />
+        <TheJourney />
+        <FineArtPrints />
+        <Category />
+        <BringTheWild />
+        <Footer />
+      </main>
     </div>
   );
 }

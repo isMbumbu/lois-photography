@@ -128,9 +128,10 @@ const CartSidebar = () => {
                       {/* IMAGE */}
                       <div className="relative w-24 h-32 bg-white p-1.5 shadow-sm border border-black/5 flex-shrink-0 overflow-hidden">
                         <Image
-                          src={`${IMAGE_BASE}${item.src}`}
+                          src={item.src}
                           alt={item.title || "Print Selection"}
                           fill
+                          unoptimized
                           sizes="100px"
                           className="object-cover transition-transform duration-1000 group-hover:scale-110"
                         />

@@ -3,9 +3,9 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { getImageUrl } from "@/services/api";
 
 const HeroSection: React.FC = () => {
-  const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL;
 
   return (
     <section className="relative min-h-[100svh] w-full flex flex-col bg-[#050505] overflow-hidden">
@@ -20,9 +20,10 @@ const HeroSection: React.FC = () => {
       <div className="absolute inset-0 z-0 pointer-events-none">
         <div className="relative w-full h-full animate-mobilePan transition-transform">
             <Image
-              src={`${IMAGE_BASE}/hero-safari.jpeg`}
+              src={getImageUrl("hero-safari-1775630296.jpeg")}
               alt="Elephant Safari"
               fill
+              unoptimized
               priority
               quality={100}
               className="object-cover object-[98%_center] md:object-center saturate-[1.05] contrast-[1.02]"

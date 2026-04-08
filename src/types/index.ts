@@ -2,8 +2,9 @@ export interface Photo {
   id: string;
   src: string;
   title: string;
-  category: 'wildlife' | 'landscape' | 'birds';
+  category: string;
   description?: string;
+  price?: number;
 }
 
 export interface GalleryState {

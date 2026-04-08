@@ -14,31 +14,31 @@ const CollectionsPage = () => {
       id: "limited-editions",
       title: "Limited Editions",
       subtitle: "Exclusive, signed prints in limited numbers",
-      image: "/lion_mane.png",
+      image: "/the-journey-1775630697.jpeg",
     },
     {
       id: "wildlife",
       title: "Wildlife",
       subtitle: "The raw beauty of the animal kingdom",
-      image: "/elephant_horizon.jpeg",
+      image: "/the-mane-1775630349.jpeg",
     },
     {
       id: "landscapes",
       title: "Landscapes",
       subtitle: "Expansive scenes of earth and light",
-      image: "/ocean_landscape.jpeg",
+      image: "/oceanic-landscape-1775630660.jpeg",
     },
     {
       id: "mother-nature",
       title: "Mother Nature",
       subtitle: "The bond between parent and child",
-      image: "/lioness_cub.jpeg",
+      image: "/elephant-birds-1775630505.jpeg",
     },
     {
       id: "beyond-the-wild",
       title: "Beyond the Wild",
       subtitle: "Coastlines of Guernsey & Scotland",
-      image: "/white_bird_river.jpeg",
+      image: "/bird-1775630378.jpeg",
       isNew: true,
     },
   ];
@@ -80,6 +80,7 @@ const CollectionsPage = () => {
                   src={`${IMAGE_BASE}${col.image}`} 
                   alt={col.title} 
                   fill 
+                  unoptimized
                   // PERFORMANCE BOOSTERS:
                   // 1. Priority for the top items to trigger Preload headers
                   priority={index < 2} 

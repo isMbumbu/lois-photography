@@ -1,9 +1,9 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { Photo } from '@/types';
 
-// Extending Photo for the cart to ensure we have a price
+// Extending Photo for the cart
 export interface CartItem extends Photo {
-  price: number;
+  price?: number;
 }
 
 interface CartState {

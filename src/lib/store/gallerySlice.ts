@@ -1,7 +1,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { Photo, GalleryState } from '@/types';
 
-const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL;
+const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL || 'https://api.isoi-photography.co.ke/uploads';
 
 const initialState: GalleryState = {
   photos: [],
@@ -17,7 +17,11 @@ export const gallerySlice = createSlice({
     setPhotos: (state, action: PayloadAction<Photo[]>) => {
       state.photos = action.payload.map(photo => ({
         ...photo,
-        src: photo.src.startsWith('http') ? photo.src : `${IMAGE_BASE}/${photo.src}`
+        src: photo.src
+          ? photo.src.startsWith('http')
+            ? photo.src
+            : `${IMAGE_BASE}/${photo.src}`
+          : '',
       }));
     },
     setLoading: (state, action: PayloadAction<boolean>) => {
