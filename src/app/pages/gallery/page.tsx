@@ -35,6 +35,11 @@ const GalleryPage = () => {
     };
 
     fetchGallery();
+
+    // Disable Right-Click globally on this page
+    const handleContextMenu = (e: MouseEvent) => e.preventDefault();
+    document.addEventListener("contextmenu", handleContextMenu);
+    return () => document.removeEventListener("contextmenu", handleContextMenu);
   }, []);
 
   const categories = useMemo(() => {
@@ -69,7 +74,7 @@ const GalleryPage = () => {
     <>
       <Navbar />
       
-      <main className="min-h-screen bg-[#050505] text-white pt-32 pb-20 px-6 md:px-20">
+      <main className="min-h-screen bg-[#050505] text-white pt-32 pb-20 px-6 md:px-20 select-none">
         
         <Link href="/" className="inline-flex items-center gap-3 text-[9px] uppercase tracking-[0.5em] text-white/30 hover:text-white transition-all mb-12 group">
           <ArrowLeft size={12} className="group-hover:-translate-x-2 transition-transform" />
@@ -130,18 +135,22 @@ const GalleryPage = () => {
                 return (
                   <article key={photo.id} className="group relative flex flex-col space-y-6 animate-slideUp" style={{ animationDelay: `${index * 0.05}s` }}>
                     {/* Image Container */}
-                    <div className="relative aspect-[4/5] overflow-hidden bg-[#111]">
+                    <div className="relative aspect-[4/5] overflow-hidden bg-[#111] pointer-events-none sm:pointer-events-auto">
                       <Image
                         src={photo.url}
-                        alt={photo.description || photo.title} // Crucial for SEO
+                        alt={photo.description || photo.title}
                         fill
                         unoptimized
-                        className="object-cover transition-transform duration-[1.5s] group-hover:scale-105 saturate-[0.8] group-hover:saturate-100"
+                        draggable={false}
+                        className="object-cover transition-transform duration-[1.5s] group-hover:scale-105 saturate-[0.8] group-hover:saturate-100 no-select"
                         sizes="(max-width: 768px) 100vw, 33vw"
                       />
                       
-                      {/* Overlay Actions */}
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-8">
+                      {/* 1. PROTECTION LAYER: Transparent div covering the image to prevent direct "Save Image As" */}
+                      <div className="absolute inset-0 z-10 bg-transparent" />
+
+                      {/* Overlay Actions (Higher Z-index to remain clickable) */}
+                      <div className="absolute inset-0 z-20 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-8 pointer-events-auto">
                         <div className="flex justify-between items-center translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
                           <button 
                             onClick={() => toggleLike(photo.id)} 
@@ -172,7 +181,7 @@ const GalleryPage = () => {
                       </div>
                     </div>
 
-                    {/* Metadata Section (The "Museum Placard") */}
+                    {/* Metadata Section */}
                     <div className="flex flex-col space-y-4 px-1">
                       <div className="flex justify-between items-start">
                         <div className="space-y-1">
@@ -190,7 +199,6 @@ const GalleryPage = () => {
                         </div>
                       </div>
 
-                      {/* Description optimized for SEO and readability */}
                       {photo.description && (
                         <div className="pt-4 border-t border-white/5">
                           <p className="text-[12px] leading-relaxed text-white/50 font-light max-w-[95%] tracking-wide italic font-serif">
@@ -215,6 +223,22 @@ const GalleryPage = () => {
       </main>
 
       <style jsx global>{`
+        /* Prevent selection of text/images */
+        .no-select {
+          -webkit-touch-callout: none;
+          -webkit-user-select: none;
+          -khtml-user-select: none;
+          -moz-user-select: none;
+          -ms-user-select: none;
+          user-select: none;
+        }
+        
+        /* 2. ANTI-SCREENSHOT (Experimental) */
+        /* This hides content when people try to print the page */
+        @media print {
+          body { display: none !important; }
+        }
+
         @keyframes slideUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
         .animate-slideUp { animation: slideUp 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; opacity: 0; }
         .no-scrollbar::-webkit-scrollbar { display: none; }

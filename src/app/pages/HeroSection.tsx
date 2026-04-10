@@ -3,6 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react"; // Import the arrow
 import { getImageUrl } from "@/services/api";
 
 const HeroSection: React.FC = () => {
@@ -13,7 +14,7 @@ const HeroSection: React.FC = () => {
       {/* 1. TEXTURE & GRAIN */}
       <div className="absolute inset-0 z-40 pointer-events-none opacity-[0.03] bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
 
-      {/* 2. TOP GRADIENT (The Shelf) - This makes white text pop against light skies */}
+      {/* 2. TOP GRADIENT */}
       <div className="absolute top-0 left-0 w-full h-64 bg-gradient-to-b from-black/60 via-black/20 to-transparent z-10 pointer-events-none" />
 
       {/* 3. BACKGROUND */}
@@ -21,7 +22,7 @@ const HeroSection: React.FC = () => {
         <div className="relative w-full h-full animate-mobilePan transition-transform">
             <Image
               src={getImageUrl("hero-safari-1775630296.jpeg")}
-              alt="Elephant Safari"
+              alt="African Elephant in the wild landscape - Isoi Luseka Photography"
               fill
               unoptimized
               priority
@@ -33,7 +34,7 @@ const HeroSection: React.FC = () => {
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent z-10" />
       </div>
 
-      {/* 4. HERO CONTENT - Increased pt-40 to give the Nav breathing room */}
+      {/* 4. HERO CONTENT */}
       <div className="relative z-20 flex-1 flex flex-col justify-center px-8 md:px-24 pt-40 pb-12">
         <div className="max-w-4xl space-y-12 md:space-y-16">
           <div className="space-y-6">
@@ -50,13 +51,11 @@ const HeroSection: React.FC = () => {
           <div className="flex flex-col sm:flex-row gap-6">
             <Link 
               href="/pages/gallery" 
-              className="px-12 py-5 bg-white text-black text-[10px] tracking-[0.4em] font-bold uppercase transition-all hover:bg-neutral-200 active:scale-95 shadow-2xl text-center"
+              className="group flex items-center justify-center gap-4 px-12 py-5 bg-white text-black text-[10px] tracking-[0.4em] font-bold uppercase transition-all hover:bg-neutral-200 active:scale-95 shadow-2xl"
             >
-               Explore Gallery
+               <span>Explore Gallery</span>
+               <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform duration-300" />
             </Link>
-            <button className="px-12 py-5 border border-white/20 text-white text-[10px] tracking-[0.4em] font-bold uppercase backdrop-blur-md hover:bg-white/10 active:scale-95 transition-all">
-               Fine Art Prints
-            </button>
           </div>
         </div>
       </div>
