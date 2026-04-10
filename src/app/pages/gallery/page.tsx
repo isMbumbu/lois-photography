@@ -3,18 +3,19 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, ShoppingCart, Check, ArrowLeft, Loader2 } from "lucide-react";
+import { ShoppingCart, Check, ArrowLeft, Loader2 } from "lucide-react";
 import Navbar from "@/components/Navbar";
+import PhotoDetailOverlay from "@/components/PhotoDetailOverlay";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { addToCart } from "@/lib/features/cartSlice";
 
 const GalleryPage = () => {
   const [photos, setPhotos] = useState<any[]>([]);
   const [filter, setFilter] = useState("All");
-  const [likedItems, setLikedItems] = useState<Set<string>>(new Set());
   const [addingId, setAddingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isMounted, setIsMounted] = useState(false);
+  const [selectedPhoto, setSelectedPhoto] = useState<any>(null);
   
   const dispatch = useAppDispatch();
   const { items: cartItems } = useAppSelector((state) => state.cart);
@@ -27,8 +28,7 @@ const GalleryPage = () => {
         const response = await fetch("https://api.isoi-photography.co.ke/photos");
         const data = await response.json();
         
-        // --- DATA SANITIZATION ---
-        // Refuse any photos that lack a category or have an empty string category
+        // Data sanitization
         const validPhotos = data.filter((photo: any) => photo.category && photo.category.trim() !== "");
         setPhotos(validPhotos);
         
@@ -52,15 +52,10 @@ const GalleryPage = () => {
     return unique;
   }, [photos]);
 
-  const toggleLike = (id: string) => {
-    setLikedItems(prev => {
-      const newSet = new Set(prev);
-      newSet.has(id) ? newSet.delete(id) : newSet.add(id);
-      return newSet;
-    });
-  };
+  const handleAddToCart = (e: React.MouseEvent, photo: any) => {
+    e.preventDefault();
+    e.stopPropagation();
 
-  const handleAddToCart = (photo: any) => {
     setAddingId(photo.id);
     setTimeout(() => {
       dispatch(addToCart({
@@ -138,7 +133,11 @@ const GalleryPage = () => {
                 
                 return (
                   <article key={photo.id} className="group relative flex flex-col space-y-6 animate-slideUp" style={{ animationDelay: `${index * 0.05}s` }}>
-                    <div className="relative aspect-[4/5] overflow-hidden bg-[#111] pointer-events-none sm:pointer-events-auto">
+                    
+                    <div 
+                      onClick={() => setSelectedPhoto(photo)} 
+                      className="relative aspect-[4/5] overflow-hidden bg-[#111] block cursor-pointer"
+                    >
                       <Image
                         src={photo.url}
                         alt={photo.description || photo.title}
@@ -151,17 +150,10 @@ const GalleryPage = () => {
                       
                       <div className="absolute inset-0 z-10 bg-transparent" />
 
-                      <div className="absolute inset-0 z-20 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-8 pointer-events-auto">
-                        <div className="flex justify-between items-center translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
+                      <div className="absolute inset-0 z-20 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-8">
+                        <div className="flex justify-end items-center translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
                           <button 
-                            onClick={() => toggleLike(photo.id)} 
-                            className={`p-4 rounded-full transition-all ${likedItems.has(photo.id) ? "bg-white text-black" : "bg-white/10 backdrop-blur-md text-white hover:bg-white hover:text-black"}`}
-                          >
-                            <Heart size={18} fill={likedItems.has(photo.id) ? "currentColor" : "none"} strokeWidth={1.5} />
-                          </button>
-                          
-                          <button 
-                            onClick={() => !isAlreadyInCart && handleAddToCart(photo)}
+                            onClick={(e) => handleAddToCart(e, photo)}
                             disabled={isAlreadyInCart || addingId === photo.id}
                             className={`flex items-center gap-3 px-8 py-4 text-[10px] font-bold uppercase tracking-[0.2em] transition-all active:scale-95 ${
                               isAlreadyInCart 
@@ -185,9 +177,11 @@ const GalleryPage = () => {
                     <div className="flex flex-col space-y-4 px-1">
                       <div className="flex justify-between items-start">
                         <div className="space-y-1">
-                          <h3 className="font-serif text-2xl font-light tracking-tight group-hover:italic transition-all duration-700">
-                            {photo.title}
-                          </h3>
+                          <button onClick={() => setSelectedPhoto(photo)} className="text-left hover:opacity-70 transition-opacity">
+                            <h3 className="font-serif text-2xl font-light tracking-tight group-hover:italic transition-all duration-700">
+                              {photo.title}
+                            </h3>
+                          </button>
                           <p className="text-[8px] uppercase tracking-[0.4em] text-white/30 font-bold">
                             {photo.category}
                           </p>
@@ -221,6 +215,13 @@ const GalleryPage = () => {
           </button>
         </footer>
       </main>
+
+      {selectedPhoto && (
+        <PhotoDetailOverlay 
+          photo={selectedPhoto} 
+          onClose={() => setSelectedPhoto(null)} 
+        />
+      )}
 
       <style jsx global>{`
         .no-select {
