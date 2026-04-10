@@ -38,7 +38,6 @@ const GalleryPage = () => {
   }, []);
 
   const categories = useMemo(() => {
-    // Only extract dynamic categories, excluding "All" which we handle statically
     const unique = Array.from(new Set(photos.map((p) => p.category)))
       .filter(cat => cat && cat.toLowerCase() !== "all");
     return unique;
@@ -86,7 +85,6 @@ const GalleryPage = () => {
           </div>
           
           <div className="flex gap-8 text-[9px] uppercase tracking-[0.4em] font-bold overflow-x-auto no-scrollbar pb-2 min-h-[40px]">
-            {/* 1. STATIC: "All" is rendered on both Server & Client immediately */}
             <button 
               onClick={() => setFilter("All")}
               className={`transition-all whitespace-nowrap border-b-2 pb-2 ${
@@ -96,7 +94,6 @@ const GalleryPage = () => {
               All
             </button>
 
-            {/* 2. DYNAMIC: Categories only appear once mounted */}
             {isMounted && categories.map((cat) => (
               <button 
                 key={cat}
@@ -109,7 +106,6 @@ const GalleryPage = () => {
               </button>
             ))}
 
-            {/* 3. PLACEHOLDERS: Visible only during the hydration phase/server render */}
             {!isMounted && (
               <>
                 <div className="w-20 h-[1px] bg-white/10 mt-4 animate-pulse" />
@@ -125,7 +121,7 @@ const GalleryPage = () => {
             <p className="text-[10px] tracking-[0.5em] uppercase">Opening Digital Vault</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-24">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-32">
             {photos
               .filter(p => filter === "All" || p.category === filter)
               .map((photo, index) => {
@@ -133,16 +129,18 @@ const GalleryPage = () => {
                 
                 return (
                   <article key={photo.id} className="group relative flex flex-col space-y-6 animate-slideUp" style={{ animationDelay: `${index * 0.05}s` }}>
+                    {/* Image Container */}
                     <div className="relative aspect-[4/5] overflow-hidden bg-[#111]">
                       <Image
                         src={photo.url}
-                        alt={photo.title}
+                        alt={photo.description || photo.title} // Crucial for SEO
                         fill
                         unoptimized
-                        className="object-cover transition-transform duration-[1.5s] group-hover:scale-110 saturate-[0.8] group-hover:saturate-100"
+                        className="object-cover transition-transform duration-[1.5s] group-hover:scale-105 saturate-[0.8] group-hover:saturate-100"
                         sizes="(max-width: 768px) 100vw, 33vw"
                       />
                       
+                      {/* Overlay Actions */}
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-8">
                         <div className="flex justify-between items-center translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
                           <button 
@@ -174,16 +172,32 @@ const GalleryPage = () => {
                       </div>
                     </div>
 
-                    <div className="flex justify-between items-start px-1">
-                      <div className="space-y-1">
-                        <h3 className="font-serif text-2xl font-light tracking-tight group-hover:italic transition-all duration-700">{photo.title}</h3>
-                        <p className="text-[8px] uppercase tracking-[0.4em] text-white/30 font-bold">{photo.category}</p>
+                    {/* Metadata Section (The "Museum Placard") */}
+                    <div className="flex flex-col space-y-4 px-1">
+                      <div className="flex justify-between items-start">
+                        <div className="space-y-1">
+                          <h3 className="font-serif text-2xl font-light tracking-tight group-hover:italic transition-all duration-700">
+                            {photo.title}
+                          </h3>
+                          <p className="text-[8px] uppercase tracking-[0.4em] text-white/30 font-bold">
+                            {photo.category}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-sans text-[11px] tracking-widest text-white/60 font-medium">
+                            REF #{String(photo.id).padStart(3, '0')}
+                          </p>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-sans text-[11px] tracking-widest text-white/60 font-medium">
-                          REF #{String(photo.id).padStart(3, '0')}
-                        </p>
-                      </div>
+
+                      {/* Description optimized for SEO and readability */}
+                      {photo.description && (
+                        <div className="pt-4 border-t border-white/5">
+                          <p className="text-[12px] leading-relaxed text-white/50 font-light max-w-[95%] tracking-wide italic font-serif">
+                            {photo.description}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </article>
                 );
