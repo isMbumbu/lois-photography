@@ -26,7 +26,12 @@ const GalleryPage = () => {
         setLoading(true);
         const response = await fetch("https://api.isoi-photography.co.ke/photos");
         const data = await response.json();
-        setPhotos(data);
+        
+        // --- DATA SANITIZATION ---
+        // Refuse any photos that lack a category or have an empty string category
+        const validPhotos = data.filter((photo: any) => photo.category && photo.category.trim() !== "");
+        setPhotos(validPhotos);
+        
       } catch (error) {
         console.error("Archive Sync Error:", error);
       } finally {
@@ -36,7 +41,6 @@ const GalleryPage = () => {
 
     fetchGallery();
 
-    // Disable Right-Click globally on this page
     const handleContextMenu = (e: MouseEvent) => e.preventDefault();
     document.addEventListener("contextmenu", handleContextMenu);
     return () => document.removeEventListener("contextmenu", handleContextMenu);
@@ -134,7 +138,6 @@ const GalleryPage = () => {
                 
                 return (
                   <article key={photo.id} className="group relative flex flex-col space-y-6 animate-slideUp" style={{ animationDelay: `${index * 0.05}s` }}>
-                    {/* Image Container */}
                     <div className="relative aspect-[4/5] overflow-hidden bg-[#111] pointer-events-none sm:pointer-events-auto">
                       <Image
                         src={photo.url}
@@ -146,10 +149,8 @@ const GalleryPage = () => {
                         sizes="(max-width: 768px) 100vw, 33vw"
                       />
                       
-                      {/* 1. PROTECTION LAYER: Transparent div covering the image to prevent direct "Save Image As" */}
                       <div className="absolute inset-0 z-10 bg-transparent" />
 
-                      {/* Overlay Actions (Higher Z-index to remain clickable) */}
                       <div className="absolute inset-0 z-20 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-8 pointer-events-auto">
                         <div className="flex justify-between items-center translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
                           <button 
@@ -181,7 +182,6 @@ const GalleryPage = () => {
                       </div>
                     </div>
 
-                    {/* Metadata Section */}
                     <div className="flex flex-col space-y-4 px-1">
                       <div className="flex justify-between items-start">
                         <div className="space-y-1">
@@ -223,18 +223,12 @@ const GalleryPage = () => {
       </main>
 
       <style jsx global>{`
-        /* Prevent selection of text/images */
         .no-select {
           -webkit-touch-callout: none;
           -webkit-user-select: none;
-          -khtml-user-select: none;
-          -moz-user-select: none;
-          -ms-user-select: none;
           user-select: none;
         }
         
-        /* 2. ANTI-SCREENSHOT (Experimental) */
-        /* This hides content when people try to print the page */
         @media print {
           body { display: none !important; }
         }
