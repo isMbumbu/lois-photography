@@ -43,7 +43,7 @@ const Navbar: React.FC = () => {
     photos.forEach((p: any) => {
       if (p.category) {
         const normalized = p.category.toLowerCase().trim();
-        const ignore = ["home page", "signature", "featured"];
+        const ignore = ["home page"];
         if (!ignore.includes(normalized) && !categoryMap.has(normalized)) {
           categoryMap.set(normalized, p.category.trim());
         }
@@ -75,7 +75,7 @@ const Navbar: React.FC = () => {
 
         {/* DESKTOP NAV - Simplified Spacing */}
         <div className="hidden lg:flex gap-10 text-[9px] uppercase tracking-[0.4em] font-black items-center text-white">
-          <Link href={`${GALLERY_PATH}?category=Limited Edition`} className="hover:text-white/40 transition-colors">Featured</Link>
+          <Link href={`${GALLERY_PATH}?category=Limited Edition`} className="hover:text-white/40 transition-colors">Limited Editions</Link>
           
           <div className="relative group py-2">
             <div className="flex items-center gap-2 cursor-pointer hover:text-white/40 transition-colors">
@@ -149,7 +149,7 @@ const Navbar: React.FC = () => {
             <div className="flex flex-col gap-6 flex-1 justify-center">
               {[
                 { name: "Home", href: "/" },
-                { name: "Featured", href: `${GALLERY_PATH}?category=Limited Edition` },
+                { name: "Limited Editions", href: `${GALLERY_PATH}?category=Limited Edition` },
                 { name: "Archive", href: GALLERY_PATH },
                 { name: "Inquiries", href: "/contact" }
               ].map((link) => (
