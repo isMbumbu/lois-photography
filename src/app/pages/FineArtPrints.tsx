@@ -61,11 +61,6 @@ const FineArtPrints: React.FC = () => {
                         </p>
                     </div>
 
-                    <div className="pt-6">
-                        <button className="group relative overflow-hidden border border-white/20 bg-white/5 backdrop-blur-sm px-14 py-6 text-[10px] uppercase tracking-[0.5em] font-bold transition-all hover:bg-white hover:text-black">
-                            Collect a Print
-                        </button>
-                    </div>
                 </div>
             </div>
         </section>

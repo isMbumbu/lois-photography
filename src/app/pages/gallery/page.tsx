@@ -1,245 +1,244 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ShoppingCart, Check, ArrowLeft, Loader2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Check, ArrowLeft, Loader2, Plus, Shield } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import PhotoDetailOverlay from "@/components/PhotoDetailOverlay";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { addToCart } from "@/lib/features/cartSlice";
 
-const GalleryPage = () => {
+const GalleryContent = () => {
+  const searchParams = useSearchParams();
+  const categoryQuery = searchParams.get("category");
+
   const [photos, setPhotos] = useState<any[]>([]);
-  const [filter, setFilter] = useState("All");
+  const [filter, setFilter] = useState<string>("");
   const [addingId, setAddingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isMounted, setIsMounted] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<any>(null);
   
   const dispatch = useAppDispatch();
   const { items: cartItems } = useAppSelector((state) => state.cart);
 
+  // Security: Global Right-Click Protection
   useEffect(() => {
-    setIsMounted(true);
-    const fetchGallery = async () => {
-      try {
-        setLoading(true);
-        const response = await fetch("https://api.isoi-photography.co.ke/photos");
-        const data = await response.json();
-        
-        // Data sanitization
-        const validPhotos = data.filter((photo: any) => photo.category && photo.category.trim() !== "");
-        setPhotos(validPhotos);
-        
-      } catch (error) {
-        console.error("Archive Sync Error:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchGallery();
-
     const handleContextMenu = (e: MouseEvent) => e.preventDefault();
     document.addEventListener("contextmenu", handleContextMenu);
     return () => document.removeEventListener("contextmenu", handleContextMenu);
   }, []);
 
+  useEffect(() => {
+    const fetchGallery = async () => {
+      try {
+        setLoading(true);
+        const response = await fetch("https://api.isoi-photography.co.ke/photos");
+        const data = await response.json();
+        const validPhotos = data.filter((p: any) => p.category && p.category !== "");
+        setPhotos(validPhotos);
+
+        if (categoryQuery) setFilter(categoryQuery);
+        else if (validPhotos.length > 0) setFilter(validPhotos[0].category);
+      } catch (error) {
+        console.error("Gallery Sync Error:", error);
+      } finally {
+        setTimeout(() => setLoading(false), 600);
+      }
+    };
+    fetchGallery();
+  }, [categoryQuery]);
+
   const categories = useMemo(() => {
-    const unique = Array.from(new Set(photos.map((p) => p.category)))
-      .filter(cat => cat && cat.toLowerCase() !== "all");
-    return unique;
+    return Array.from(new Set(photos.map((p) => p.category))).filter(Boolean);
   }, [photos]);
 
-  const handleAddToCart = (e: React.MouseEvent, photo: any) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    setAddingId(photo.id);
-    setTimeout(() => {
-      dispatch(addToCart({
-        id: String(photo.id),
-        title: photo.title,
-        price: 45000,
-        src: photo.url,
-        category: photo.category
-      }));
-      setAddingId(null);
-    }, 600);
-  };
+  const activePhotos = useMemo(() => {
+    return photos.filter(p => p.category.toLowerCase() === filter.toLowerCase());
+  }, [photos, filter]);
 
   return (
-    <>
-      <Navbar />
+    <main className="min-h-screen bg-[#050505] text-white pt-24 md:pt-32 pb-40 px-6 md:px-12 lg:px-24 select-none">
       
-      <main className="min-h-screen bg-[#050505] text-white pt-32 pb-20 px-6 md:px-20 select-none">
-        
-        <Link href="/" className="inline-flex items-center gap-3 text-[9px] uppercase tracking-[0.5em] text-white/30 hover:text-white transition-all mb-12 group">
-          <ArrowLeft size={12} className="group-hover:-translate-x-2 transition-transform" />
-          Back to Home Page
-        </Link>
+      {/* 1. HEADER SECTION */}
+      <header className="mb-20 md:mb-32 space-y-10 max-w-screen-2xl mx-auto">
+        <div className="flex justify-between items-center border-b border-white/5 pb-6">
+            <div className="flex items-center gap-2 opacity-10 hidden sm:flex">
+                <Shield size={10} />
+                <span className="text-[8px] tracking-[0.5em] uppercase font-bold">Protected Portfolio</span>
+            </div>
+        </div>
 
-        <header className="mb-20 flex flex-col md:flex-row md:items-end justify-between gap-10">
-          <div className="space-y-4">
-            <h2 className="text-[8px] tracking-[0.6em] uppercase text-white/20 font-bold">Catalogue Raisonné</h2>
-            <h1 className="font-serif text-5xl md:text-8xl font-extralight tracking-tighter italic">
-              Selected <span className="not-italic">Works.</span>
-            </h1>
-          </div>
-          
-          <div className="flex gap-8 text-[9px] uppercase tracking-[0.4em] font-bold overflow-x-auto no-scrollbar pb-2 min-h-[40px]">
-            <button 
-              onClick={() => setFilter("All")}
-              className={`transition-all whitespace-nowrap border-b-2 pb-2 ${
-                filter === "All" ? "text-white border-white" : "text-white/20 border-transparent hover:text-white"
-              }`}
+        <div className="flex flex-col gap-8">
+            <motion.h1 
+                key={filter}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="font-serif text-5xl md:text-8xl lg:text-9xl italic tracking-tighter capitalize"
             >
-              All
-            </button>
+                {filter}
+            </motion.h1>
 
-            {isMounted && categories.map((cat) => (
-              <button 
-                key={cat}
-                onClick={() => setFilter(cat)}
-                className={`transition-all whitespace-nowrap border-b-2 pb-2 ${
-                  filter === cat ? "text-white border-white" : "text-white/20 border-transparent hover:text-white"
-                }`}
+            <nav className="flex gap-8 md:gap-12 text-[10px] uppercase tracking-[0.4em] font-bold overflow-x-auto no-scrollbar border-b border-white/5 pb-4">
+                {categories.map((cat: any) => (
+                <button 
+                    key={cat}
+                    onClick={() => setFilter(cat)}
+                    className={`transition-all whitespace-nowrap relative ${
+                    filter.toLowerCase() === cat.toLowerCase() ? "text-white" : "text-white/20 hover:text-white"
+                    }`}
+                >
+                    {cat}
+                    {filter.toLowerCase() === cat.toLowerCase() && (
+                      <motion.div layoutId="nav-line" className="absolute -bottom-4 left-0 right-0 h-[2px] bg-white" />
+                    )}
+                </button>
+                ))}
+            </nav>
+        </div>
+      </header>
+
+      {/* 2. RESPONSIVE GRID */}
+      {loading ? (
+        <div className="h-[40vh] flex items-center justify-center">
+            <Loader2 className="animate-spin text-white/10" size={32} strokeWidth={1} />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 lg:gap-x-20 gap-y-24 md:gap-y-40 max-w-screen-2xl mx-auto">
+          {activePhotos.map((photo, index) => {
+            const isAlreadyInCart = cartItems.some(item => item.id === String(photo.id));
+
+            return (
+              <motion.article 
+                key={photo.id}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.8 }}
+                className="group flex flex-col space-y-6 md:space-y-8"
               >
-                {cat}
-              </button>
-            ))}
+                {/* Secure Image Frame */}
+                <div 
+                  onClick={() => setSelectedPhoto(photo)}
+                  className="relative aspect-[4/5] overflow-hidden bg-[#0A0A0A] cursor-pointer touch-none"
+                  onDragStart={(e) => e.preventDefault()}
+                >
+                  <Image
+                    src={photo.url}
+                    alt={photo.title}
+                    fill
+                    unoptimized
+                    draggable={false}
+                    className="object-cover transition-transform duration-[4s] ease-out group-hover:scale-105 saturate-[0.6] group-hover:saturate-100 opacity-80 group-hover:opacity-100 pointer-events-none"
+                  />
+                  
+                  <div className="absolute bottom-4 left-4 text-[7px] tracking-[0.4em] text-white/10 uppercase pointer-events-none">
+                     © ISOI LUSEKA
+                  </div>
 
-            {!isMounted && (
-              <>
-                <div className="w-20 h-[1px] bg-white/10 mt-4 animate-pulse" />
-                <div className="w-16 h-[1px] bg-white/10 mt-4 animate-pulse" />
-              </>
-            )}
-          </div>
-        </header>
-
-        {(!isMounted || loading) ? (
-          <div className="h-[40vh] flex flex-col items-center justify-center gap-4 opacity-30">
-            <Loader2 className="animate-spin" size={24} />
-            <p className="text-[10px] tracking-[0.5em] uppercase">Opening Digital Vault</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-32">
-            {photos
-              .filter(p => filter === "All" || p.category === filter)
-              .map((photo, index) => {
-                const isAlreadyInCart = cartItems.some(item => item.id === String(photo.id));
-                
-                return (
-                  <article key={photo.id} className="group relative flex flex-col space-y-6 animate-slideUp" style={{ animationDelay: `${index * 0.05}s` }}>
-                    
-                    <div 
-                      onClick={() => setSelectedPhoto(photo)} 
-                      className="relative aspect-[4/5] overflow-hidden bg-[#111] block cursor-pointer"
+                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-all duration-500 hidden md:flex items-center justify-center z-20">
+                    <button 
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setAddingId(photo.id);
+                            dispatch(addToCart({...photo, price: 45000}));
+                            setTimeout(() => setAddingId(null), 600);
+                        }}
+                        className="bg-white text-black px-10 py-5 text-[9px] font-bold uppercase tracking-[0.5em] hover:bg-neutral-200 transition-colors"
                     >
-                      <Image
-                        src={photo.url}
-                        alt={photo.description || photo.title}
-                        fill
-                        unoptimized
-                        draggable={false}
-                        className="object-cover transition-transform duration-[1.5s] group-hover:scale-105 saturate-[0.8] group-hover:saturate-100 no-select"
-                        sizes="(max-width: 768px) 100vw, 33vw"
-                      />
-                      
-                      <div className="absolute inset-0 z-10 bg-transparent" />
+                        {addingId === photo.id ? <Loader2 className="animate-spin" size={14} /> : isAlreadyInCart ? "In Collection" : "Acquire"}
+                    </button>
+                  </div>
+                </div>
 
-                      <div className="absolute inset-0 z-20 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-8">
-                        <div className="flex justify-end items-center translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
-                          <button 
-                            onClick={(e) => handleAddToCart(e, photo)}
-                            disabled={isAlreadyInCart || addingId === photo.id}
-                            className={`flex items-center gap-3 px-8 py-4 text-[10px] font-bold uppercase tracking-[0.2em] transition-all active:scale-95 ${
-                              isAlreadyInCart 
-                              ? "bg-green-600 text-white cursor-default" 
-                              : "bg-white text-black hover:bg-neutral-200"
-                            }`}
-                          >
-                            {addingId === photo.id ? (
-                              <Loader2 size={16} className="animate-spin" />
-                            ) : isAlreadyInCart ? (
-                              <Check size={16} />
-                            ) : (
-                              <ShoppingCart size={16} />
-                            )}
-                            {addingId === photo.id ? "Adding..." : isAlreadyInCart ? "In Collection" : "Acquire Print"}
-                          </button>
-                        </div>
-                      </div>
+                {/* Content Details */}
+                <div className="flex flex-col space-y-4 px-1">
+                    <div className="flex justify-between items-baseline gap-4">
+                        <h3 className="font-serif text-3xl md:text-4xl font-extralight tracking-tight group-hover:italic transition-all duration-500">
+                            {photo.title}
+                        </h3>
+                        <span className="text-[9px] tabular-nums text-white/10 tracking-[0.2em] uppercase shrink-0">
+                            #{String(photo.id).padStart(3, '0')}
+                        </span>
                     </div>
-
-                    <div className="flex flex-col space-y-4 px-1">
-                      <div className="flex justify-between items-start">
-                        <div className="space-y-1">
-                          <button onClick={() => setSelectedPhoto(photo)} className="text-left hover:opacity-70 transition-opacity">
-                            <h3 className="font-serif text-2xl font-light tracking-tight group-hover:italic transition-all duration-700">
-                              {photo.title}
-                            </h3>
-                          </button>
-                          <p className="text-[8px] uppercase tracking-[0.4em] text-white/30 font-bold">
-                            {photo.category}
+                    
+                    <div className="space-y-6">
+                        {photo.description && (
+                          <p className="text-[11px] md:text-[12px] leading-relaxed text-white/40 italic font-light max-w-md border-l border-white/10 pl-4">
+                             {photo.description}
                           </p>
+                        )}
+                        
+                        <div className="flex items-center justify-between pt-2">
+                            <div className="flex gap-4 items-center">
+                                <span className="text-[8px] tracking-[0.3em] uppercase text-white/20 font-bold">Limited Edition</span>
+                                <button 
+                                  onClick={(e) => {
+                                      e.stopPropagation();
+                                      dispatch(addToCart({...photo, price: 45000}));
+                                  }}
+                                  className="md:hidden text-[8px] uppercase tracking-[0.3em] font-bold text-white border border-white/20 px-3 py-1"
+                                >
+                                  {isAlreadyInCart ? "Added" : "Acquire"}
+                                </button>
+                            </div>
+                            <button 
+                                onClick={() => setSelectedPhoto(photo)}
+                                className="text-[9px] uppercase tracking-[0.3em] text-white/60 hover:text-white transition-all border-b border-white/20 pb-1"
+                            >
+                                View Work
+                            </button>
                         </div>
-                        <div className="text-right">
-                          <p className="font-sans text-[11px] tracking-widest text-white/60 font-medium">
-                            REF #{String(photo.id).padStart(3, '0')}
-                          </p>
-                        </div>
-                      </div>
-
-                      {photo.description && (
-                        <div className="pt-4 border-t border-white/5">
-                          <p className="text-[12px] leading-relaxed text-white/50 font-light max-w-[95%] tracking-wide italic font-serif">
-                            {photo.description}
-                          </p>
-                        </div>
-                      )}
                     </div>
-                  </article>
-                );
-              })}
-          </div>
-        )}
-
-        <footer className="mt-52 pt-32 border-t border-white/5 flex flex-col items-center text-center">
-          <p className="text-white/10 text-[10px] tracking-[0.8em] uppercase mb-12">Limited Editions Only</p>
-          <button className="group flex flex-col items-center gap-8">
-            <span className="font-serif text-5xl md:text-7xl italic font-extralight opacity-30 group-hover:opacity-100 transition-opacity">Contact Curator</span>
-            <div className="w-16 h-[1px] bg-white/20 group-hover:w-48 transition-all duration-1000"></div>
-          </button>
-        </footer>
-      </main>
-
-      {selectedPhoto && (
-        <PhotoDetailOverlay 
-          photo={selectedPhoto} 
-          onClose={() => setSelectedPhoto(null)} 
-        />
+                </div>
+              </motion.article>
+            );
+          })}
+        </div>
       )}
 
+      {/* Footer */}
+      <footer className="mt-60 py-20 border-t border-white/5 text-center flex flex-col items-center gap-8">
+        <p className="text-[9px] tracking-[1.5em] uppercase text-white/10">End of Series</p>
+        <div className="h-20 w-[1px] bg-gradient-to-b from-white/10 to-transparent" />
+      </footer>
+
+      <AnimatePresence>
+        {selectedPhoto && <PhotoDetailOverlay photo={selectedPhoto} onClose={() => setSelectedPhoto(null)} />}
+      </AnimatePresence>
+
       <style jsx global>{`
-        .no-select {
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        body { 
+          background-color: #050505; 
           -webkit-touch-callout: none;
           -webkit-user-select: none;
           user-select: none;
         }
-        
-        @media print {
-          body { display: none !important; }
+        button, a, .cursor-pointer {
+          user-select: auto;
         }
-
-        @keyframes slideUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
-        .animate-slideUp { animation: slideUp 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; opacity: 0; }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
+        img {
+          -webkit-user-drag: none;
+          -khtml-user-drag: none;
+          -moz-user-drag: none;
+          -o-user-drag: none;
+          user-drag: none;
+        }
       `}</style>
-    </>
+    </main>
   );
 };
+
+const GalleryPage = () => (
+  <>
+    <Navbar />
+    <Suspense fallback={<div className="bg-[#050505] min-h-screen" />}>
+      <GalleryContent />
+    </Suspense>
+  </>
+);
 
 export default GalleryPage;

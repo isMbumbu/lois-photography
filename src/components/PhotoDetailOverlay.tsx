@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import { X, ShoppingCart, Check, Loader2, ArrowRight } from "lucide-react";
+import { X, Check, Loader2, ArrowRight, ShieldCheck } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { addToCart } from "@/lib/features/cartSlice";
+import { motion } from "framer-motion";
 
 interface PhotoDetailOverlayProps {
   photo: any;
@@ -18,6 +19,12 @@ const PhotoDetailOverlay = ({ photo, onClose }: PhotoDetailOverlayProps) => {
 
   const isAlreadyInCart = cartItems.some(item => item.id === String(photo.id));
 
+  // Lock body scroll when overlay is open
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = 'unset'; };
+  }, []);
+
   const handleAddToCart = () => {
     setAdding(true);
     setTimeout(() => {
@@ -29,131 +36,152 @@ const PhotoDetailOverlay = ({ photo, onClose }: PhotoDetailOverlayProps) => {
         category: photo.category
       }));
       setAdding(false);
-    }, 600);
+    }, 800);
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-[#050505] flex items-center justify-center overflow-hidden animate-in fade-in duration-700">
-      {/* Exit Control */}
-      <button 
-        onClick={onClose}
-        className="absolute top-10 right-10 z-[120] text-white/30 hover:text-white transition-all duration-500 group flex items-center gap-6"
-      >
-        <span className="text-[8px] uppercase tracking-[0.8em] opacity-0 group-hover:opacity-100 transition-all translate-x-4 group-hover:translate-x-0">Exit Archive</span>
-        <X size={28} strokeWidth={1} />
-      </button>
+    <div className="fixed inset-0 z-[200] bg-[#050505] flex items-center justify-center overflow-hidden">
+      
+      {/* 1. SECURE EXIT CONTROL */}
+      <nav className="absolute top-0 left-0 w-full p-8 md:p-12 flex justify-between items-center z-[250] pointer-events-none">
+        <div className="flex items-center gap-4 opacity-20 pointer-events-none">
+          <ShieldCheck size={12} strokeWidth={1} className="text-white" />
+          <span className="text-[8px] uppercase tracking-[0.8em] text-white font-bold">Encrypted Archive</span>
+        </div>
+        <button 
+          onClick={onClose}
+          className="pointer-events-auto group flex items-center gap-6 text-white/30 hover:text-white transition-all duration-700"
+        >
+          <span className="text-[9px] uppercase tracking-[1em] opacity-0 group-hover:opacity-100 -translate-x-4 group-hover:translate-x-0 transition-all font-bold">Close</span>
+          <div className="relative w-8 h-8 flex items-center justify-center">
+             <X size={32} strokeWidth={1} className="transition-transform duration-700 group-hover:rotate-90" />
+          </div>
+        </button>
+      </nav>
 
       <div className="flex flex-col lg:flex-row w-full h-full">
         
-        {/* Visual Canvas */}
-        <div className="relative w-full lg:w-1/2 h-[45vh] lg:h-full bg-[#080808] overflow-hidden">
-          <Image
-            src={photo.url}
-            alt={photo.title}
-            fill
-            priority
-            unoptimized
-            draggable={false}
-            className="object-cover transition-transform duration-[3s] hover:scale-105 animate-imageReveal"
-          />
-          <div className="absolute inset-0 z-10" onContextMenu={(e) => e.preventDefault()} />
+        {/* 2. VISUAL CANVAS (Left Side) */}
+        <section className="relative w-full lg:w-[55%] h-[50vh] lg:h-full bg-[#080808] flex items-center justify-center p-4 lg:p-20 overflow-hidden">
+          {/* Animated Background Text */}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[20vw] font-serif italic text-white/[0.02] whitespace-nowrap pointer-events-none">
+            {photo.category}
+          </div>
+
+          <div className="relative w-full h-full max-w-4xl shadow-2xl">
+            <Image
+              src={photo.url}
+              alt={photo.title}
+              fill
+              priority
+              unoptimized
+              className="object-contain lg:object-cover animate-imageReveal"
+            />
+            {/* Invisible Security Plate */}
+            <div 
+              className="absolute inset-0 z-30 cursor-crosshair" 
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
+            />
+          </div>
           
-          <div className="absolute bottom-16 left-12 z-20 hidden lg:block">
-            <p className="text-[9px] uppercase tracking-[1.2em] text-white/20 -rotate-90 origin-left whitespace-nowrap font-light">
-              © ISOI LUSEKA — NAIROBI, KENYA
+          <div className="absolute bottom-12 left-12 z-40 hidden lg:block overflow-hidden">
+            <p className="text-[9px] uppercase tracking-[1.2em] text-white/10 -rotate-90 origin-left whitespace-nowrap font-light">
+              Isoi Luseka — Fine Art Photography
             </p>
           </div>
-        </div>
+        </section>
 
-        {/* Documentation & Acquisition */}
-        <div className="w-full lg:w-1/2 h-full bg-[#050505] flex items-center justify-center p-8 md:p-16 lg:p-28 relative overflow-y-auto no-scrollbar">
-          <div className="max-w-xl w-full space-y-16 animate-contentReveal py-20 lg:py-0">
+        {/* 3. DOCUMENTATION (Right Side) */}
+        <section className="w-full lg:w-[45%] h-full bg-[#050505] flex items-center justify-center p-8 md:p-16 lg:p-24 relative overflow-y-auto no-scrollbar border-l border-white/5">
+          <div className="max-w-lg w-full space-y-20 animate-contentReveal py-12 lg:py-0">
             
-            <header className="space-y-10">
-              <div className="space-y-3">
-                {/* Dynamically fetching category with a cleaner lead-in */}
-                <p className="text-[10px] uppercase tracking-[0.8em] text-white/50 font-semibold italic">
-                  Series: {photo.category}
+            <header className="space-y-12">
+              <div className="space-y-4">
+                <p className="text-[10px] uppercase tracking-[1em] text-white/30 font-bold">
+                  {photo.category} // Collection
                 </p>
-                <div className="w-12 h-[1px] bg-white/20" />
+                <div className="w-16 h-[1px] bg-white/10" />
               </div>
 
-              <h2 className="font-serif text-5xl md:text-8xl italic font-extralight tracking-tighter text-white leading-[0.8] py-2">
-                {photo.title}
-              </h2>
-              
-              <div className="flex items-center gap-8">
-                 <span className="text-[9px] text-white/20 tracking-[0.6em] font-mono uppercase">Catalogue Reference #{String(photo.id).padStart(4, '0')}</span>
-                 <div className="h-[1px] flex-1 bg-white/5" />
+              <div className="space-y-2">
+                <h2 className="font-serif text-5xl md:text-7xl lg:text-8xl italic font-extralight tracking-tighter text-white leading-none">
+                  {photo.title}
+                </h2>
+                <div className="flex justify-between items-center pt-6">
+                   <span className="text-[8px] text-white/20 tracking-[0.5em] font-medium uppercase italic">Ref. {String(photo.id).padStart(4, '0')}</span>
+                   <div className="h-[1px] w-24 bg-white/5" />
+                </div>
               </div>
             </header>
 
-            {/* Dynamically fetching description - no hardcoded fallbacks */}
+            {/* Dynamic Manifesto */}
             {photo.description && (
-              <section className="space-y-6">
-                <h4 className="text-[9px] uppercase tracking-[0.5em] text-white/30 font-bold border-l border-white/20 pl-4">
-                  Manifesto
-                </h4>
-                <p className="font-serif text-xl md:text-2xl leading-relaxed text-white/70 italic font-extralight antialiased">
-                  {photo.description}
+              <div className="space-y-8 relative">
+                <div className="absolute -left-8 top-0 h-full w-[1px] bg-gradient-to-b from-white/20 via-white/5 to-transparent" />
+                <h4 className="text-[8px] uppercase tracking-[0.6em] text-white/20 font-black">Artist Statement</h4>
+                <p className="font-serif text-xl md:text-2xl lg:text-3xl leading-snug text-white/80 italic font-extralight antialiased">
+                  "{photo.description.trim()}"
                 </p>
-              </section>
+              </div>
             )}
 
-            <div className="pt-10 space-y-12">
-              <div className="flex justify-between items-end border-b border-white/5 pb-8">
-                <div className="space-y-2">
-                  <span className="text-[8px] uppercase tracking-[0.6em] text-white/20 font-bold">Collector's Valuation</span>
-                  <p className="font-serif text-4xl text-white font-light tracking-tight">KES 45,000</p>
+            {/* Acquisition Interface */}
+            <div className="pt-8 space-y-16">
+              <div className="flex justify-between items-end border-b border-white/5 pb-10">
+                <div className="space-y-3">
+                  <span className="text-[8px] uppercase tracking-[0.8em] text-white/20 font-bold">Valuation</span>
+                  <p className="font-serif text-4xl lg:text-5xl text-white font-light tracking-tighter">
+                    KES 45,000
+                  </p>
                 </div>
-                <div className="text-right">
-                    <p className="text-[9px] uppercase tracking-[0.3em] text-white/40">Museum Grade</p>
-                    <p className="text-[9px] uppercase tracking-[0.2em] text-white/20 italic font-serif">Ltd. Edition Archive</p>
+                <div className="text-right space-y-1">
+                    <p className="text-[9px] uppercase tracking-[0.4em] text-white/40">Museum Standard</p>
+                    <p className="text-[8px] uppercase tracking-[0.3em] text-white/10 font-bold">Certificate Included</p>
                 </div>
               </div>
 
               <button 
                 onClick={handleAddToCart}
                 disabled={isAlreadyInCart || adding}
-                className={`w-full group py-8 transition-all duration-1000 overflow-hidden relative border ${
+                className={`w-full group py-10 transition-all duration-1000 relative overflow-hidden border ${
                   isAlreadyInCart 
                   ? "bg-white text-black border-white" 
                   : "bg-transparent text-white border-white/10 hover:border-white/60"
                 }`}
               >
-                <div className="relative z-10 flex items-center justify-center gap-8 text-[10px] font-bold uppercase tracking-[0.7em]">
+                <div className="relative z-10 flex items-center justify-center gap-10 text-[10px] font-black uppercase tracking-[0.8em]">
                   {adding ? (
                     <Loader2 size={18} className="animate-spin text-white/50" />
                   ) : isAlreadyInCart ? (
-                    <>
+                    <div className="flex items-center gap-4">
                       <Check size={18} strokeWidth={1} />
-                      <span>Secured in Vault</span>
-                    </>
+                      <span>In Private Collection</span>
+                    </div>
                   ) : (
-                    <>
-                      <span>Acquire Limited Work</span>
-                      <ArrowRight size={16} strokeWidth={1} className="group-hover:translate-x-4 transition-transform duration-700" />
-                    </>
+                    <div className="flex items-center gap-4 translate-x-4 group-hover:translate-x-0 transition-all duration-700">
+                      <span>Acquire Work</span>
+                      <ArrowRight size={18} strokeWidth={1} className="opacity-0 group-hover:opacity-100 -translate-x-10 group-hover:translate-x-0 transition-all duration-700" />
+                    </div>
                   )}
                 </div>
               </button>
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
       <style jsx global>{`
         @keyframes imageReveal {
-          from { opacity: 0; filter: grayscale(100%) brightness(0); transform: scale(1.08); }
+          from { opacity: 0; filter: grayscale(100%) brightness(0.2); transform: scale(1.05); }
           to { opacity: 1; filter: grayscale(0%) brightness(1); transform: scale(1); }
         }
         @keyframes contentReveal {
-          from { opacity: 0; transform: translateY(20px); }
+          from { opacity: 0; transform: translateY(40px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        .animate-imageReveal { animation: imageReveal 2.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .animate-contentReveal { animation: contentReveal 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.5s forwards; opacity: 0; }
-        .no-select { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+        .animate-imageReveal { animation: imageReveal 3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .animate-contentReveal { animation: contentReveal 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.4s forwards; opacity: 0; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
       `}</style>
     </div>

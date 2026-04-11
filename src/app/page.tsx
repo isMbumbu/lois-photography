@@ -14,11 +14,9 @@ const TheJourney = dynamic(() => import("@/app/pages/TheJourney"), { ssr: false 
 
 // Standard imports for static sections
 import HeroSection from "@/app/pages/HeroSection";
-import SignatureWorks from "@/app/pages/SignatureWorks";
 import FineArtPrints from "@/app/pages/FineArtPrints";
 import BringTheWild from "@/app/pages/BringTheWild";
 import Footer from "@/app/pages/Footer";
-import Category from "@/app/pages/category";
 import ScrollIndicator from "@/components/ScrollIndicator";
 
 export default function Home() {
@@ -55,11 +53,9 @@ export default function Home() {
       <main className="relative w-full">
         <HeroSection />
         <ScrollIndicator />
-        <SignatureWorks />
         <FromTheField />
         <TheJourney />
         <FineArtPrints />
-        <Category />
         <BringTheWild />
         <Footer />
       </main>
