@@ -2,9 +2,8 @@
 
 import React, { useState, useEffect, useMemo, Suspense } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, ArrowLeft, Loader2, Plus, Shield } from "lucide-react";
+import { Loader2, Shield } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import PhotoDetailOverlay from "@/components/PhotoDetailOverlay";
@@ -17,12 +16,10 @@ const GalleryContent = () => {
 
   const [photos, setPhotos] = useState<any[]>([]);
   const [filter, setFilter] = useState<string>("");
-  const [addingId, setAddingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedPhoto, setSelectedPhoto] = useState<any>(null);
   
   const dispatch = useAppDispatch();
-  const { items: cartItems } = useAppSelector((state) => state.cart);
 
   // Security: Global Right-Click Protection
   useEffect(() => {
@@ -107,95 +104,14 @@ const GalleryContent = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 lg:gap-x-20 gap-y-24 md:gap-y-40 max-w-screen-2xl mx-auto">
-          {activePhotos.map((photo, index) => {
-            const isAlreadyInCart = cartItems.some(item => item.id === String(photo.id));
-
-            return (
-              <motion.article 
-                key={photo.id}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.8 }}
-                className="group flex flex-col space-y-6 md:space-y-8"
-              >
-                {/* Secure Image Frame */}
-                <div 
-                  onClick={() => setSelectedPhoto(photo)}
-                  className="relative aspect-[4/5] overflow-hidden bg-[#0A0A0A] cursor-pointer touch-none"
-                  onDragStart={(e) => e.preventDefault()}
-                >
-                  <Image
-                    src={photo.url}
-                    alt={photo.title}
-                    fill
-                    unoptimized
-                    draggable={false}
-                    className="object-cover transition-transform duration-[4s] ease-out group-hover:scale-105 saturate-[0.6] group-hover:saturate-100 opacity-80 group-hover:opacity-100 pointer-events-none"
-                  />
-                  
-                  <div className="absolute bottom-4 left-4 text-[7px] tracking-[0.4em] text-white/10 uppercase pointer-events-none">
-                     © ISOI LUSEKA
-                  </div>
-
-                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-all duration-500 hidden md:flex items-center justify-center z-20">
-                    <button 
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setAddingId(photo.id);
-                            dispatch(addToCart({...photo, price: 45000}));
-                            setTimeout(() => setAddingId(null), 600);
-                        }}
-                        className="bg-white text-black px-10 py-5 text-[9px] font-bold uppercase tracking-[0.5em] hover:bg-neutral-200 transition-colors"
-                    >
-                        {addingId === photo.id ? <Loader2 className="animate-spin" size={14} /> : isAlreadyInCart ? "In Collection" : "Acquire"}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Content Details */}
-                <div className="flex flex-col space-y-4 px-1">
-                    <div className="flex justify-between items-baseline gap-4">
-                        <h3 className="font-serif text-3xl md:text-4xl font-extralight tracking-tight group-hover:italic transition-all duration-500">
-                            {photo.title}
-                        </h3>
-                        <span className="text-[9px] tabular-nums text-white/10 tracking-[0.2em] uppercase shrink-0">
-                            #{String(photo.id).padStart(3, '0')}
-                        </span>
-                    </div>
-                    
-                    <div className="space-y-6">
-                        {photo.description && (
-                          <p className="text-[11px] md:text-[12px] leading-relaxed text-white/40 italic font-light max-w-md border-l border-white/10 pl-4">
-                             {photo.description}
-                          </p>
-                        )}
-                        
-                        <div className="flex items-center justify-between pt-2">
-                            <div className="flex gap-4 items-center">
-                                <span className="text-[8px] tracking-[0.3em] uppercase text-white/20 font-bold">Limited Edition</span>
-                                <button 
-                                  onClick={(e) => {
-                                      e.stopPropagation();
-                                      dispatch(addToCart({...photo, price: 45000}));
-                                  }}
-                                  className="md:hidden text-[8px] uppercase tracking-[0.3em] font-bold text-white border border-white/20 px-3 py-1"
-                                >
-                                  {isAlreadyInCart ? "Added" : "Acquire"}
-                                </button>
-                            </div>
-                            <button 
-                                onClick={() => setSelectedPhoto(photo)}
-                                className="text-[9px] uppercase tracking-[0.3em] text-white/60 hover:text-white transition-all border-b border-white/20 pb-1"
-                            >
-                                View Work
-                            </button>
-                        </div>
-                    </div>
-                </div>
-              </motion.article>
-            );
-          })}
+          {activePhotos.map((photo, index) => (
+            <PhotoCard 
+              key={photo.id} 
+              photo={photo} 
+              onSelect={() => setSelectedPhoto(photo)} 
+              dispatch={dispatch}
+            />
+          ))}
         </div>
       )}
 
@@ -222,13 +138,110 @@ const GalleryContent = () => {
         }
         img {
           -webkit-user-drag: none;
-          -khtml-user-drag: none;
-          -moz-user-drag: none;
-          -o-user-drag: none;
           user-drag: none;
         }
       `}</style>
     </main>
+  );
+};
+
+/* Individual Photo Card Component for better performance & scroll-handling */
+const PhotoCard = ({ photo, onSelect, dispatch }: any) => {
+  const [isReady, setIsReady] = useState(false);
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const { items: cartItems } = useAppSelector((state) => state.cart);
+  const isAlreadyInCart = cartItems.some(item => item.id === String(photo.id));
+
+  return (
+    <motion.article 
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.8 }}
+      className="group flex flex-col space-y-6 md:space-y-8"
+    >
+      {/* Secure Image Frame - touch-none removed to allow scrolling */}
+      <div 
+        onClick={onSelect}
+        className="relative aspect-[4/5] overflow-hidden bg-[#0A0A0A] cursor-pointer"
+        onDragStart={(e) => e.preventDefault()}
+      >
+        <Image
+          src={photo.url}
+          alt={photo.title}
+          fill
+          unoptimized
+          draggable={false}
+          onLoad={() => setIsReady(true)}
+          className={`
+            object-cover transition-all duration-[2.5s] ease-out 
+            group-hover:scale-105 saturate-[0.6] group-hover:saturate-100 
+            pointer-events-none
+            ${isReady ? 'opacity-80 group-hover:opacity-100 blur-0' : 'opacity-0 blur-2xl'}
+          `}
+        />
+        
+        <div className="absolute bottom-4 left-4 text-[7px] tracking-[0.4em] text-white/10 uppercase pointer-events-none">
+           © ISOI LUSEKA
+        </div>
+
+        {/* Desktop Acquire Button */}
+        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-all duration-500 hidden md:flex items-center justify-center z-20">
+          <button 
+              onClick={(e) => {
+                  e.stopPropagation();
+                  setAddingId(photo.id);
+                  dispatch(addToCart({...photo, price: 45000}));
+                  setTimeout(() => setAddingId(null), 600);
+              }}
+              className="bg-white text-black px-10 py-5 text-[9px] font-bold uppercase tracking-[0.5em] hover:bg-neutral-200 transition-colors"
+          >
+              {addingId === photo.id ? <Loader2 className="animate-spin" size={14} /> : isAlreadyInCart ? "In Collection" : "Acquire"}
+          </button>
+        </div>
+      </div>
+
+      {/* Content Details */}
+      <div className="flex flex-col space-y-4 px-1">
+          <div className="flex justify-between items-baseline gap-4">
+              <h3 className="font-serif text-3xl md:text-4xl font-extralight tracking-tight group-hover:italic transition-all duration-500">
+                  {photo.title}
+              </h3>
+              <span className="text-[9px] tabular-nums text-white/10 tracking-[0.2em] uppercase shrink-0">
+                  #{String(photo.id).padStart(3, '0')}
+              </span>
+          </div>
+          
+          <div className="space-y-6">
+              {photo.description && (
+                <p className="text-[11px] md:text-[12px] leading-relaxed text-white/40 italic font-light max-w-md border-l border-white/10 pl-4">
+                   {photo.description}
+                </p>
+              )}
+              
+              <div className="flex items-center justify-between pt-2">
+                  <div className="flex gap-4 items-center">
+                      <span className="text-[8px] tracking-[0.3em] uppercase text-white/20 font-bold">Limited Edition</span>
+                      <button 
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            dispatch(addToCart({...photo, price: 45000}));
+                        }}
+                        className="md:hidden text-[8px] uppercase tracking-[0.3em] font-bold text-white border border-white/20 px-3 py-1"
+                      >
+                        {isAlreadyInCart ? "Added" : "Acquire"}
+                      </button>
+                  </div>
+                  <button 
+                      onClick={onSelect}
+                      className="text-[9px] uppercase tracking-[0.3em] text-white/60 hover:text-white transition-all border-b border-white/20 pb-1"
+                  >
+                      View Work
+                  </button>
+              </div>
+          </div>
+      </div>
+    </motion.article>
   );
 };
 
