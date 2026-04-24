@@ -18,7 +18,7 @@ const FineArtPrints: React.FC = () => {
                     <div className="relative bg-white p-8 md:p-14 shadow-[0_50px_100px_-20px_rgba(0,0,0,0.6)] transition-transform duration-1000 group-hover/frame:-rotate-1">
                         <div className="relative aspect-[3/2] overflow-hidden shadow-[inset_0_0_20px_rgba(0,0,0,0.1)] bg-zinc-100">
                             <Image 
-                                src={getImageUrl("kilimanjaro-1775630578.jpeg")} 
+                                src={getImageUrl("iso-0385-1776791695.jpg")} 
                                 alt="Fine Art Print" 
                                 fill 
                                 unoptimized

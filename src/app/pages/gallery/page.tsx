@@ -21,7 +21,6 @@ const GalleryContent = () => {
   
   const dispatch = useAppDispatch();
 
-  // Security: Global Right-Click Protection
   useEffect(() => {
     const handleContextMenu = (e: MouseEvent) => e.preventDefault();
     document.addEventListener("contextmenu", handleContextMenu);
@@ -31,7 +30,6 @@ const GalleryContent = () => {
   useEffect(() => {
     const fetchGallery = async () => {
       try {
-        setLoading(true);
         const response = await fetch("https://api.isoi-photography.co.ke/photos");
         const data = await response.json();
         const validPhotos = data.filter((p: any) => p.category && p.category !== "");
@@ -42,7 +40,8 @@ const GalleryContent = () => {
       } catch (error) {
         console.error("Gallery Sync Error:", error);
       } finally {
-        setTimeout(() => setLoading(false), 600);
+        // Reduced forced delay for a snappier feel
+        setTimeout(() => setLoading(false), 300);
       }
     };
     fetchGallery();
@@ -58,8 +57,6 @@ const GalleryContent = () => {
 
   return (
     <main className="min-h-screen bg-[#050505] text-white pt-24 md:pt-32 pb-40 px-6 md:px-12 lg:px-24 select-none">
-      
-      {/* 1. HEADER SECTION */}
       <header className="mb-20 md:mb-32 space-y-10 max-w-screen-2xl mx-auto">
         <div className="flex justify-between items-center border-b border-white/5 pb-6">
             <div className="flex items-center gap-2 opacity-10 hidden sm:flex">
@@ -97,14 +94,13 @@ const GalleryContent = () => {
         </div>
       </header>
 
-      {/* 2. RESPONSIVE GRID */}
       {loading ? (
         <div className="h-[40vh] flex items-center justify-center">
             <Loader2 className="animate-spin text-white/10" size={32} strokeWidth={1} />
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 lg:gap-x-20 gap-y-24 md:gap-y-40 max-w-screen-2xl mx-auto">
-          {activePhotos.map((photo, index) => (
+          {activePhotos.map((photo) => (
             <PhotoCard 
               key={photo.id} 
               photo={photo} 
@@ -115,7 +111,6 @@ const GalleryContent = () => {
         </div>
       )}
 
-      {/* Footer */}
       <footer className="mt-60 py-20 border-t border-white/5 text-center flex flex-col items-center gap-8">
         <p className="text-[9px] tracking-[1.5em] uppercase text-white/10">End of Series</p>
         <div className="h-20 w-[1px] bg-gradient-to-b from-white/10 to-transparent" />
@@ -127,25 +122,13 @@ const GalleryContent = () => {
 
       <style jsx global>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }
-        body { 
-          background-color: #050505; 
-          -webkit-touch-callout: none;
-          -webkit-user-select: none;
-          user-select: none;
-        }
-        button, a, .cursor-pointer {
-          user-select: auto;
-        }
-        img {
-          -webkit-user-drag: none;
-          user-drag: none;
-        }
+        body { background-color: #050505; }
+        img { -webkit-user-drag: none; user-drag: none; }
       `}</style>
     </main>
   );
 };
 
-/* Individual Photo Card Component for better performance & scroll-handling */
 const PhotoCard = ({ photo, onSelect, dispatch }: any) => {
   const [isReady, setIsReady] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
@@ -156,36 +139,43 @@ const PhotoCard = ({ photo, onSelect, dispatch }: any) => {
     <motion.article 
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
+      viewport={{ once: true, margin: "-100px" }}
       transition={{ duration: 0.8 }}
       className="group flex flex-col space-y-6 md:space-y-8"
     >
-      {/* Secure Image Frame - touch-none removed to allow scrolling */}
       <div 
         onClick={onSelect}
         className="relative aspect-[4/5] overflow-hidden bg-[#0A0A0A] cursor-pointer"
-        onDragStart={(e) => e.preventDefault()}
       >
+        {/* Faster Loading Strategy: 
+            1. Use sizes to tell browser exactly what to download
+            2. Remove unoptimized if your API supports resizing (or keep for specific needs)
+            3. Use opacity for the fade-in instead of blur-2xl for better performance
+        */}
         <Image
           src={photo.url}
           alt={photo.title}
           fill
-          unoptimized
+          sizes="(max-width: 768px) 100vw, 50vw"
           draggable={false}
           onLoad={() => setIsReady(true)}
           className={`
-            object-cover transition-all duration-[2.5s] ease-out 
-            group-hover:scale-105 saturate-[0.6] group-hover:saturate-100 
+            object-cover transition-all duration-[1.5s] ease-out 
+            group-hover:scale-105 saturate-[0.7] group-hover:saturate-100 
             pointer-events-none
-            ${isReady ? 'opacity-80 group-hover:opacity-100 blur-0' : 'opacity-0 blur-2xl'}
+            ${isReady ? 'opacity-90 group-hover:opacity-100' : 'opacity-0'}
           `}
         />
         
+        {/* Skeleton Shimmer while loading */}
+        {!isReady && (
+            <div className="absolute inset-0 bg-white/5 animate-pulse" />
+        )}
+
         <div className="absolute bottom-4 left-4 text-[7px] tracking-[0.4em] text-white/10 uppercase pointer-events-none">
            © ISOI LUSEKA
         </div>
 
-        {/* Desktop Acquire Button */}
         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-all duration-500 hidden md:flex items-center justify-center z-20">
           <button 
               onClick={(e) => {
@@ -201,7 +191,6 @@ const PhotoCard = ({ photo, onSelect, dispatch }: any) => {
         </div>
       </div>
 
-      {/* Content Details */}
       <div className="flex flex-col space-y-4 px-1">
           <div className="flex justify-between items-baseline gap-4">
               <h3 className="font-serif text-3xl md:text-4xl font-extralight tracking-tight group-hover:italic transition-all duration-500">
@@ -232,10 +221,7 @@ const PhotoCard = ({ photo, onSelect, dispatch }: any) => {
                         {isAlreadyInCart ? "Added" : "Acquire"}
                       </button>
                   </div>
-                  <button 
-                      onClick={onSelect}
-                      className="text-[9px] uppercase tracking-[0.3em] text-white/60 hover:text-white transition-all border-b border-white/20 pb-1"
-                  >
+                  <button onClick={onSelect} className="text-[9px] uppercase tracking-[0.3em] text-white/60 hover:text-white transition-all border-b border-white/20 pb-1">
                       View Work
                   </button>
               </div>
