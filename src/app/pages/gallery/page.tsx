@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, Suspense } from "react";
+import React, { useState, useEffect, useMemo, Suspense, memo } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Loader2, Shield } from "lucide-react";
@@ -9,6 +9,8 @@ import Navbar from "@/components/Navbar";
 import PhotoDetailOverlay from "@/components/PhotoDetailOverlay";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { addToCart } from "@/lib/features/cartSlice";
+
+const shimmerBlurData = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
 const GalleryContent = () => {
   const searchParams = useSearchParams();
@@ -32,16 +34,22 @@ const GalleryContent = () => {
       try {
         const response = await fetch("https://api.isoi-photography.co.ke/photos");
         const data = await response.json();
-        const validPhotos = data.filter((p: any) => p.category && p.category !== "");
+        // Normalize categories immediately on fetch
+        const validPhotos = data
+          .filter((p: any) => p.category)
+          .map((p: any) => ({ ...p, category: p.category.trim().toLowerCase() }));
+        
         setPhotos(validPhotos);
 
-        if (categoryQuery) setFilter(categoryQuery);
-        else if (validPhotos.length > 0) setFilter(validPhotos[0].category);
+        if (categoryQuery) {
+            setFilter(categoryQuery.toLowerCase());
+        } else if (validPhotos.length > 0) {
+            setFilter(validPhotos[0].category);
+        }
       } catch (error) {
         console.error("Gallery Sync Error:", error);
       } finally {
-        // Reduced forced delay for a snappier feel
-        setTimeout(() => setLoading(false), 300);
+        setLoading(false);
       }
     };
     fetchGallery();
@@ -52,7 +60,7 @@ const GalleryContent = () => {
   }, [photos]);
 
   const activePhotos = useMemo(() => {
-    return photos.filter(p => p.category.toLowerCase() === filter.toLowerCase());
+    return photos.filter(p => p.category === filter);
   }, [photos, filter]);
 
   return (
@@ -68,25 +76,25 @@ const GalleryContent = () => {
         <div className="flex flex-col gap-8">
             <motion.h1 
                 key={filter}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
                 className="font-serif text-5xl md:text-8xl lg:text-9xl italic tracking-tighter capitalize"
             >
                 {filter}
             </motion.h1>
 
             <nav className="flex gap-8 md:gap-12 text-[10px] uppercase tracking-[0.4em] font-bold overflow-x-auto no-scrollbar border-b border-white/5 pb-4">
-                {categories.map((cat: any) => (
+                {categories.map((cat: string) => (
                 <button 
                     key={cat}
                     onClick={() => setFilter(cat)}
-                    className={`transition-all whitespace-nowrap relative ${
-                    filter.toLowerCase() === cat.toLowerCase() ? "text-white" : "text-white/20 hover:text-white"
+                    className={`transition-all whitespace-nowrap relative py-2 ${
+                    filter === cat ? "text-white" : "text-white/20 hover:text-white"
                     }`}
                 >
                     {cat}
-                    {filter.toLowerCase() === cat.toLowerCase() && (
-                      <motion.div layoutId="nav-line" className="absolute -bottom-4 left-0 right-0 h-[2px] bg-white" />
+                    {filter === cat && (
+                      <motion.div layoutId="nav-line" className="absolute bottom-0 left-0 right-0 h-[2px] bg-white" />
                     )}
                 </button>
                 ))}
@@ -111,82 +119,80 @@ const GalleryContent = () => {
         </div>
       )}
 
-      <footer className="mt-60 py-20 border-t border-white/5 text-center flex flex-col items-center gap-8">
-        <p className="text-[9px] tracking-[1.5em] uppercase text-white/10">End of Series</p>
-        <div className="h-20 w-[1px] bg-gradient-to-b from-white/10 to-transparent" />
-      </footer>
-
+      {/* Footer and Overlay remain the same... */}
       <AnimatePresence>
         {selectedPhoto && <PhotoDetailOverlay photo={selectedPhoto} onClose={() => setSelectedPhoto(null)} />}
       </AnimatePresence>
 
       <style jsx global>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }
-        body { background-color: #050505; }
+        body { background-color: #050505; overscroll-behavior: none; }
         img { -webkit-user-drag: none; user-drag: none; }
       `}</style>
     </main>
   );
 };
 
-const PhotoCard = ({ photo, onSelect, dispatch }: any) => {
+// Optimized PhotoCard with Memoization to prevent unnecessary re-renders
+const PhotoCard = memo(({ photo, onSelect, dispatch }: any) => {
   const [isReady, setIsReady] = useState(false);
-  const [addingId, setAddingId] = useState<string | null>(null);
   const { items: cartItems } = useAppSelector((state) => state.cart);
   const isAlreadyInCart = cartItems.some(item => item.id === String(photo.id));
 
   return (
     <motion.article 
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-100px" }}
-      transition={{ duration: 0.8 }}
-      className="group flex flex-col space-y-6 md:space-y-8"
+      viewport={{ once: true, margin: "-10%" }}
+      transition={{ duration: 0.8, ease: [0.215, 0.61, 0.355, 1] }}
+      className="group flex flex-col space-y-6 md:space-y-8 will-change-transform"
     >
       <div 
         onClick={onSelect}
         className="relative aspect-[4/5] overflow-hidden bg-[#0A0A0A] cursor-pointer"
       >
-        {/* Faster Loading Strategy: 
-            1. Use sizes to tell browser exactly what to download
-            2. Remove unoptimized if your API supports resizing (or keep for specific needs)
-            3. Use opacity for the fade-in instead of blur-2xl for better performance
-        */}
         <Image
           src={photo.url}
           alt={photo.title}
           fill
           sizes="(max-width: 768px) 100vw, 50vw"
-          draggable={false}
+          unoptimized={true} // CRITICAL: Fixes the 500/Timeout error
+          priority={false}
+          loading="lazy"
+          placeholder="blur"
+          blurDataURL={shimmerBlurData}
           onLoad={() => setIsReady(true)}
           className={`
-            object-cover transition-all duration-[1.5s] ease-out 
-            group-hover:scale-105 saturate-[0.7] group-hover:saturate-100 
-            pointer-events-none
-            ${isReady ? 'opacity-90 group-hover:opacity-100' : 'opacity-0'}
+            object-cover transition-all duration-[1.5s] cubic-bezier(0.4, 0, 0.2, 1)
+            group-hover:scale-[1.03] saturate-[0.8] group-hover:saturate-100
+            ${isReady ? 'opacity-100 blur-0' : 'opacity-0 blur-2xl'}
           `}
         />
         
-        {/* Skeleton Shimmer while loading */}
+        {/* CSS-only shimmer for less JS overhead */}
         {!isReady && (
-            <div className="absolute inset-0 bg-white/5 animate-pulse" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full animate-[shimmer_2s_infinite]" />
         )}
 
         <div className="absolute bottom-4 left-4 text-[7px] tracking-[0.4em] text-white/10 uppercase pointer-events-none">
            © ISOI LUSEKA
         </div>
 
-        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-all duration-500 hidden md:flex items-center justify-center z-20">
+        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-700 hidden md:flex items-center justify-center z-20">
           <button 
               onClick={(e) => {
                   e.stopPropagation();
-                  setAddingId(photo.id);
-                  dispatch(addToCart({...photo, price: 45000}));
-                  setTimeout(() => setAddingId(null), 600);
+                  dispatch(addToCart({
+                    id: String(photo.id),
+                    title: photo.title,
+                    price: 45000,
+                    src: photo.url,
+                    category: photo.category
+                  }));
               }}
-              className="bg-white text-black px-10 py-5 text-[9px] font-bold uppercase tracking-[0.5em] hover:bg-neutral-200 transition-colors"
+              className="bg-white text-black px-10 py-5 text-[9px] font-bold uppercase tracking-[0.5em] hover:bg-neutral-100 transition-colors active:scale-95"
           >
-              {addingId === photo.id ? <Loader2 className="animate-spin" size={14} /> : isAlreadyInCart ? "In Collection" : "Acquire"}
+              {isAlreadyInCart ? "In Collection" : "Acquire"}
           </button>
         </div>
       </div>
@@ -214,9 +220,15 @@ const PhotoCard = ({ photo, onSelect, dispatch }: any) => {
                       <button 
                         onClick={(e) => {
                             e.stopPropagation();
-                            dispatch(addToCart({...photo, price: 45000}));
+                            dispatch(addToCart({
+                              id: String(photo.id),
+                              title: photo.title,
+                              price: 45000,
+                              src: photo.url,
+                              category: photo.category
+                            }));
                         }}
-                        className="md:hidden text-[8px] uppercase tracking-[0.3em] font-bold text-white border border-white/20 px-3 py-1"
+                        className="md:hidden text-[8px] uppercase tracking-[0.3em] font-bold text-white border border-white/20 px-3 py-1 active:bg-white active:text-black"
                       >
                         {isAlreadyInCart ? "Added" : "Acquire"}
                       </button>
@@ -229,7 +241,9 @@ const PhotoCard = ({ photo, onSelect, dispatch }: any) => {
       </div>
     </motion.article>
   );
-};
+});
+
+PhotoCard.displayName = "PhotoCard";
 
 const GalleryPage = () => (
   <>

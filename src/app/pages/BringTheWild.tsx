@@ -58,7 +58,7 @@ const BringTheWild: React.FC = () => {
                 
                 <div className="mt-16">
                     <Link 
-                        href="/gallery"
+                        href="/pages/gallery"
                         className="group/btn flex items-center gap-10 bg-white text-black px-12 md:px-20 py-6 md:py-8 transition-all duration-500 hover:bg-[#8C7355] hover:text-white"
                     >
                         <span className="text-xs md:text-sm uppercase tracking-[0.6em] font-black">
