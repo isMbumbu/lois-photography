@@ -9,77 +9,95 @@ import { motion } from "framer-motion";
 
 const BringTheWild: React.FC = () => {
     return (
-        <section className="relative min-h-screen w-full flex flex-col items-center justify-center bg-[#050505] overflow-hidden group/section">
+        <section className="relative min-h-screen w-full flex flex-col bg-[#050505] overflow-hidden group/section">
             
             {/* 1. IMMERSIVE BACKGROUND */}
             <div className="absolute inset-0 z-0">
                 <Image 
                     src={getImageUrl("iso-0386-1776792088.jpg")} 
-                    alt="Elephants in the savannah" 
+                    alt="Mount Kilimanjaro and Elephants" 
                     fill 
                     unoptimized
-                    className="object-cover brightness-[0.4] contrast-[1.1] transition-transform duration-[10s] group-hover/section:scale-105"
+                    className="object-cover brightness-[0.6] contrast-[1.1] transition-transform duration-[30s] ease-out group-hover/section:scale-110"
                     priority 
                 />
-                {/* Heavy Vignette for focus */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-black/60" />
+                {/* Subtle vignette for top-left text legibility */}
+                <div className="absolute inset-0 bg-gradient-to-tr from-black/20 via-transparent to-black/40" />
             </div>
 
-            {/* 2. THE CONTENT - MAXIMUM SCALE */}
-            <div className="relative z-20 w-full max-w-[1400px] px-6 md:px-12 flex flex-col items-center text-center">
+            {/* 2. THE EDITORIAL CANVAS */}
+            <div className="relative z-20 w-full max-w-[1800px] mx-auto px-8 md:px-16 pt-32 md:pt-40 h-full flex flex-col">
                 
-                <motion.header 
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 1 }}
-                    className="w-full"
+                <motion.div 
+                    initial={{ opacity: 0, x: -30 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 1.5, ease: [0.19, 1, 0.22, 1] }}
+                    className="max-w-4xl"
                 >
-                    <span className="text-[11px] tracking-[1em] uppercase text-white/40 font-bold block mb-8">
-                        The Final Dialogue
-                    </span>
+                    <div className="flex items-center gap-4 mb-10">
+                        <span className="h-[1px] w-12 bg-[#8C7355]"></span>
+                        <span className="text-[10px] tracking-[1em] uppercase text-white/60 font-medium">
+                            The Final Dialogue
+                        </span>
+                    </div>
                     
-                    {/* BOLD HERO TEXT - Massive scale for that 10/10 Impact */}
-                    <h2 className="font-serif text-white text-6xl sm:text-7xl md:text-8xl lg:text-[11rem] font-bold tracking-[-0.05em] leading-[0.8] uppercase italic">
-                        Bring <span className="not-italic">the</span> Wild <br /> 
-                        <span className="font-light opacity-90 block mt-4 lg:mt-0 tracking-tighter lowercase text-5xl sm:text-6xl md:text-8xl lg:text-9xl">
+                    {/* ASYMMETRIC HEADER - THE CORE IMPACT */}
+                    <h2 className="flex flex-col text-white">
+                        <span className="font-serif italic text-4xl md:text-6xl lg:text-7xl font-light tracking-tight leading-none mb-4">
+                            Bring
+                        </span>
+                        <span className="font-serif text-7xl md:text-9xl lg:text-[13rem] font-bold uppercase tracking-[-0.05em] leading-[0.75]">
+                            the Wild
+                        </span>
+                        <span className="font-sans text-3xl md:text-5xl lg:text-7xl font-extralight tracking-[-0.02em] mt-8 opacity-90 max-w-2xl border-t border-white/10 pt-8">
                             Into Your Space
                         </span>
                     </h2>
-                </motion.header>
+                </motion.div>
                 
-                <motion.p 
-                    initial={{ opacity: 0 }}
-                    whileInView={{ opacity: 1 }}
-                    transition={{ delay: 0.5, duration: 1 }}
-                    className="mt-12 text-lg md:text-2xl leading-relaxed text-white/60 max-w-3xl mx-auto font-light tracking-tight"
-                >
-                    Photography has the power to transport us—to a distant horizon or the quiet moment where the land and light align.
-                </motion.p>
-                
-                <div className="mt-16">
-                    <Link 
-                        href="/pages/gallery"
-                        className="group/btn flex items-center gap-10 bg-white text-black px-12 md:px-20 py-6 md:py-8 transition-all duration-500 hover:bg-[#8C7355] hover:text-white"
+                {/* FLOATING CAPTION & BUTTON */}
+                <div className="mt-auto mb-20 flex flex-col md:flex-row items-end justify-between gap-12">
+                    <motion.p 
+                        initial={{ opacity: 0 }}
+                        whileInView={{ opacity: 1 }}
+                        transition={{ delay: 0.6, duration: 1 }}
+                        className="text-sm md:text-lg leading-relaxed text-white/50 max-w-sm font-light italic"
                     >
-                        <span className="text-xs md:text-sm uppercase tracking-[0.6em] font-black">
-                            Explore Archive
-                        </span>
-                        <ArrowRight size={20} className="group-hover/btn:translate-x-3 transition-transform duration-500" />
-                    </Link>
+                        Photography has the power to transport us—to a distant horizon or the quiet moment where the land and light align.
+                    </motion.p>
+                    
+                    <motion.div
+                        initial={{ opacity: 0, x: 20 }}
+                        whileInView={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.8 }}
+                    >
+                        <Link 
+                            href="/pages/gallery"
+                            className="group/btn relative flex items-center gap-10 bg-white/5 hover:bg-white text-white hover:text-black border border-white/20 hover:border-white px-12 py-7 transition-all duration-700 backdrop-blur-md"
+                        >
+                            <span className="text-[10px] uppercase tracking-[0.8em] font-black">
+                                Explore Archive
+                            </span>
+                            <ArrowRight size={20} className="group-hover:translate-x-3 transition-transform duration-500" />
+                        </Link>
+                    </motion.div>
                 </div>
             </div>
 
-            {/* 3. EDITORIAL MARGIN DETAILS */}
-            <div className="absolute bottom-12 left-8 md:left-16 z-30 flex items-center gap-6">
-                <div className="h-[1px] w-12 bg-white/20"></div>
-                <p className="text-[10px] uppercase tracking-[0.5em] text-white/30 font-bold">
-                    Isoi Luseka — Nairobi
+            {/* 3. MARGINALIA DETAILS */}
+            <div className="absolute top-12 right-12 z-30 hidden lg:block">
+                <p className="text-[9px] uppercase tracking-[0.6em] text-white/20 font-mono [writing-mode:vertical-lr] rotate-180">
+                    Art No. 0386-1776 / Nairobi Series
                 </p>
             </div>
 
-            <div className="absolute bottom-12 right-8 md:right-16 z-30 text-right hidden sm:block">
-                <p className="text-[9px] uppercase tracking-[0.4em] text-white/20 font-mono">
-                    2026 Archive / Series 01
+            <div className="absolute bottom-12 left-12 z-30 flex items-center gap-6">
+                <p className="text-[10px] uppercase tracking-[0.4em] text-white/40 font-medium">
+                    Isoi Luseka
+                </p>
+                <div className="h-4 w-[1px] bg-white/20"></div>
+                <p className="text-[9px] uppercase tracking-[0.2em] text-white/20">
+                    Fine Art Archive — 2026
                 </p>
             </div>
 
