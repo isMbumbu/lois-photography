@@ -1,20 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React from "react";
 import Image from 'next/image';
 import { getImageUrl } from "@/services/api";
-import { motion, AnimatePresence } from "framer-motion";
 
 const TheJourney: React.FC = () => {
-    const [currentImage, setCurrentImage] = useState(0);
-    const images = ["iso-0385-1776791695.jpg", "0r6a4960-1776787210.jpg", "iso-0070-1776790914.jpg"];
-
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setCurrentImage((prev) => (prev + 1) % images.length);
-        }, 8000); 
-        return () => clearInterval(interval);
-    }, []);
+    const image = "iso-0385-1776791695.jpg";
 
     return (
         <section className="bg-white py-24 md:py-44 px-6 md:px-20 border-y border-zinc-50 overflow-hidden relative">
@@ -24,33 +15,17 @@ const TheJourney: React.FC = () => {
                 <div className="lg:sticky lg:top-32 w-full flex justify-center lg:justify-start">
                     <div className="relative aspect-[3/4] w-full max-w-[500px] p-4 bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.1)] border border-zinc-100 group/journey">
                         <div className="relative w-full h-full overflow-hidden bg-zinc-50">
-                            <AnimatePresence mode="wait">
-                                <motion.div
-                                    key={currentImage}
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    exit={{ opacity: 0 }}
-                                    transition={{ duration: 1.5 }}
-                                    className="absolute inset-0"
-                                >
-                                    <Image 
-                                        src={getImageUrl(images[currentImage])} 
-                                        alt="Archival Nature Photography" 
-                                        fill 
-                                        unoptimized
-                                        className="object-cover transition-transform duration-[6000ms] scale-100 group-hover/journey:scale-110" 
-                                        priority
-                                    />
-                                </motion.div>
-                            </AnimatePresence>
+                            <Image 
+                                src={getImageUrl(image)} 
+                                alt="Archival Nature Photography" 
+                                fill 
+                                unoptimized
+                                className="object-cover transition-transform duration-[6000ms] scale-100 group-hover/journey:scale-110" 
+                                priority
+                            />
                             
                             {/* Protection Scrim */}
                             <div className="absolute inset-0 z-10" onContextMenu={(e) => e.preventDefault()} />
-                        </div>
-
-                        {/* Museum Tag */}
-                        <div className="absolute -bottom-4 -right-4 bg-black text-white px-5 py-2 hidden md:block">
-                            <p className="text-[7px] tracking-[0.5em] uppercase font-bold">Plate 00{currentImage + 1}</p>
                         </div>
                     </div>
                 </div>

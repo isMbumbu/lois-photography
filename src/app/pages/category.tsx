@@ -16,6 +16,8 @@ const CollectionsPage = () => {
       try {
         const response = await fetch("https://api.isoi-photography.co.ke/photos");
         const data = await response.json();
+        console.log("Fetched photos:", data);
+        console.log("Categories:", Array.from(new Set(data.map((p: any) => p.category))));
         setPhotos(data);
       } catch (error) {
         console.error("Collections Sync Error:", error);
@@ -28,11 +30,9 @@ const CollectionsPage = () => {
 
   // Generate unique categories and pick the FIRST image found for each as the cover
   const dynamicCollections = useMemo(() => {
-    const categories = Array.from(new Set(photos.map((p) => p.category)));
+    const categories = Array.from(new Set(photos.map((p) => p.category).filter(Boolean)));
     
-    return categories
-      .filter(cat => cat && cat.toLowerCase() !== "limited edition") // Specifically exclude Limited Editions
-      .map((cat) => {
+    return categories.map((cat) => {
         const representativePhoto = photos.find((p) => p.category === cat);
         return {
           id: cat,

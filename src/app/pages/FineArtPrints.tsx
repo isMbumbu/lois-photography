@@ -1,10 +1,20 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Image from 'next/image';
 import { getImageUrl } from "@/services/api";
+import { motion, AnimatePresence } from "framer-motion";
 
 const FineArtPrints: React.FC = () => {
+    const [currentImage, setCurrentImage] = useState(0);
+    const images = ["iso-0385-1776791695.jpg", "0r6a4960-1776787210.jpg", "iso-0070-1776790914.jpg"];
+
+    useEffect(() => {
+        const interval = setInterval(() => {
+            setCurrentImage((prev) => (prev + 1) % images.length);
+        }, 8000); 
+        return () => clearInterval(interval);
+    }, []);
 
     return (
         <section className="bg-[#111111] py-24 md:py-48 px-8 text-[#F9F8F3] overflow-hidden">
@@ -17,22 +27,33 @@ const FineArtPrints: React.FC = () => {
 
                     <div className="relative bg-white p-8 md:p-14 shadow-[0_50px_100px_-20px_rgba(0,0,0,0.6)] transition-transform duration-1000 group-hover/frame:-rotate-1">
                         <div className="relative aspect-[3/2] overflow-hidden shadow-[inset_0_0_20px_rgba(0,0,0,0.1)] bg-zinc-100">
-                            <Image 
-                                src={getImageUrl("iso-0385-1776791695.jpg")} 
-                                alt="Fine Art Print" 
-                                fill 
-                                unoptimized
-                                sizes="(max-width: 1024px) 90vw, 60vw"
-                                className="object-cover select-none transition-transform duration-[4000ms] group-hover/frame:scale-110" 
-                                onContextMenu={(e) => e.preventDefault()}
-                                onDragStart={(e) => e.preventDefault()} 
-                            />
+                            <AnimatePresence mode="wait">
+                                <motion.div
+                                    key={currentImage}
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    transition={{ duration: 1.5 }}
+                                    className="absolute inset-0"
+                                >
+                                    <Image 
+                                        src={getImageUrl(images[currentImage])} 
+                                        alt="Fine Art Print" 
+                                        fill 
+                                        unoptimized
+                                        sizes="(max-width: 1024px) 90vw, 60vw"
+                                        className="object-cover select-none transition-transform duration-[4000ms] group-hover/frame:scale-110" 
+                                        onContextMenu={(e) => e.preventDefault()}
+                                        onDragStart={(e) => e.preventDefault()} 
+                                    />
+                                </motion.div>
+                            </AnimatePresence>
                         </div>
 
                         {/* Museum Details - Pencil-thin typography below the image */}
                         <div className="mt-8 flex justify-between items-end opacity-20 select-none">
                             <div className="space-y-1">
-                                <p className="text-[7px] tracking-[0.4em] uppercase font-bold text-black">Edition No. 01 / 25</p>
+                                <p className="text-[7px] tracking-[0.4em] uppercase font-bold text-black">Edition No. 0{currentImage + 1} / 25</p>
                                 <p className="font-serif italic text-[10px] text-black">Mount Kilimanjaro Series</p>
                             </div>
                             <p className="font-serif italic text-sm text-black pr-2">I. Luseka</p>
