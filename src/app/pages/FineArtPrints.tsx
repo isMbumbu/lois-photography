@@ -28,6 +28,16 @@ const FineArtPrints: React.FC = () => {
                 if (!active || !Array.isArray(data) || data.length === 0) return;
 
                 const imageUrls = data
+                    .filter((photo: any) => {
+                        const category = photo.category?.toString().trim();
+                        const filename = (photo.image_url || photo.url || "").toString().toLowerCase();
+                        const title = photo.title?.toString().toLowerCase() || "";
+
+                        const isJourneyImage = title.includes("journey") || filename.includes("thejourney");
+                        const hasCategory = Boolean(category);
+
+                        return hasCategory && !isJourneyImage;
+                    })
                     .map((photo: any) => photo.image_url || photo.url || "")
                     .filter((src: string) => typeof src === "string" && src.trim().length > 0);
 
