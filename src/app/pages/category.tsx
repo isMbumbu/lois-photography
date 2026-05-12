@@ -40,8 +40,7 @@ const CollectionsPage = () => {
       value
         .toLowerCase()
         .replace(/[^\w\s]/g, "")   // remove punctuation (., etc)
-        .trim()
-        .replace(/\s+/g, "-");     // spaces -> dashes
+        .trim();
 
     photos.forEach((p) => {
       if (!p.category) return;
@@ -49,7 +48,7 @@ const CollectionsPage = () => {
       const raw = p.category.trim();
       const normalized = normalizeCategory(raw);
 
-      const ignore = ["home-page", "hero", "utility"];
+      const ignore = ["home page", "hero", "utility"];
 
       if (ignore.includes(normalized)) {
         if (!ignoredCategories.includes(normalized)) {
@@ -60,9 +59,9 @@ const CollectionsPage = () => {
 
       if (!categoryMap.has(normalized)) {
         categoryMap.set(normalized, {
-          id: normalized,          // URL-safe
-          displayTitle: raw,       // UI-safe
-          image: p.url,
+          id: normalized,
+          displayTitle: raw,
+          image: p.image_url || p.url || "",
           count: 0,
         });
       }

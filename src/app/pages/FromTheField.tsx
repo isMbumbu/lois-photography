@@ -47,9 +47,11 @@ const FromTheField: React.FC = () => {
     if (reduxPhotos.length === 0) return [];
     const categoryMap = new Map();
     
+    const excludedCategories = ["uncategorized", "home page"];
+
     reduxPhotos.forEach((p) => {
       const cat = p.category;
-      if (cat && !["limited edition", "uncategorized", "home page"].includes(cat)) {
+      if (cat && !excludedCategories.includes(cat)) {
         if (!categoryMap.has(cat)) {
           categoryMap.set(cat, { id: cat, title: cat, image: p.src, count: 1 });
         } else {
