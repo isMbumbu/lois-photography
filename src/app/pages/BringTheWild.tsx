@@ -14,8 +14,8 @@ const BringTheWild: React.FC = () => {
             {/* 1. IMMERSIVE BACKGROUND */}
             <div className="absolute inset-0 z-0">
                 <Image 
-                    src={getImageUrl("iso-0386-1776792088.jpg")} 
-                    alt="Mount Kilimanjaro and Elephants" 
+                    src={getImageUrl("amboseli-n-p-1778440225.jpg")} 
+                    alt="Amboseli landscape" 
                     fill 
                     unoptimized
                     className="object-cover brightness-[0.6] contrast-[1.1] transition-transform duration-[30s] ease-out group-hover/section:scale-110"

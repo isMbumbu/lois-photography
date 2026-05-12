@@ -2,19 +2,63 @@
 
 import React, { useState, useEffect } from "react";
 import Image from 'next/image';
-import { getImageUrl } from "@/services/api";
+import { getImageUrl, fetchPhotos } from "@/services/api";
 import { motion, AnimatePresence } from "framer-motion";
 
 const FineArtPrints: React.FC = () => {
+    const defaultImages = ["iso-0385-1776791695.jpg", "0r6a4960-1776787210.jpg", "iso-0070-1776790914.jpg"];
     const [currentImage, setCurrentImage] = useState(0);
-    const images = ["iso-0385-1776791695.jpg", "0r6a4960-1776787210.jpg", "iso-0070-1776790914.jpg"];
+    const [images, setImages] = useState<string[]>(defaultImages);
+
+    const pickRandomImages = (items: string[], count: number) => {
+        const shuffled = [...items];
+        for (let i = shuffled.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return shuffled.slice(0, count);
+    };
+
+    useEffect(() => {
+        let active = true;
+
+        const fetchRandomImages = async () => {
+            try {
+                const data = await fetchPhotos();
+                if (!active || !Array.isArray(data) || data.length === 0) return;
+
+                const imageUrls = data
+                    .map((photo: any) => photo.image_url || photo.url || "")
+                    .filter((src: string) => typeof src === "string" && src.trim().length > 0);
+
+                if (imageUrls.length > 0) {
+                    const maxCount = Math.min(5, imageUrls.length);
+                    const minCount = Math.min(3, maxCount);
+                    const pickCount = minCount === maxCount
+                        ? maxCount
+                        : Math.floor(Math.random() * (maxCount - minCount + 1)) + minCount;
+
+                    setImages(pickRandomImages(imageUrls, pickCount));
+                    setCurrentImage(0);
+                }
+            } catch (error) {
+                console.error("FineArtPrints fetch error:", error);
+            }
+        };
+
+        fetchRandomImages();
+
+        return () => {
+            active = false;
+        };
+    }, []);
 
     useEffect(() => {
         const interval = setInterval(() => {
             setCurrentImage((prev) => (prev + 1) % images.length);
-        }, 8000); 
+        }, 8000);
         return () => clearInterval(interval);
-    }, []);
+    }, [images.length]);
 
     return (
         <section className="bg-[#111111] py-24 md:py-48 px-8 text-[#F9F8F3] overflow-hidden">

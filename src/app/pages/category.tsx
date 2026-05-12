@@ -9,15 +9,19 @@ import Navbar from "@/components/Navbar";
 const CollectionsPage = () => {
   const [photos, setPhotos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL || "";
 
   useEffect(() => {
     const fetchGallery = async () => {
       try {
         const response = await fetch("https://api.isoi-photography.co.ke/photos");
         const data = await response.json();
-        console.log("Fetched photos:", data);
-        console.log("Categories:", Array.from(new Set(data.map((p: any) => p.category))));
+        
+        // DEBUG: See the exact raw categories from the API
+        const allRawCategories = data.map((p: any) => p.category);
+        console.log("--- DEBUG: RAW API DATA ---");
+        console.log("Total photos fetched:", data.length);
+        console.log("Unique raw categories:", Array.from(new Set(allRawCategories)));
+        
         setPhotos(data);
       } catch (error) {
         console.error("Collections Sync Error:", error);
@@ -28,20 +32,52 @@ const CollectionsPage = () => {
     fetchGallery();
   }, []);
 
-  // Generate unique categories and pick the FIRST image found for each as the cover
   const dynamicCollections = useMemo(() => {
-    const categories = Array.from(new Set(photos.map((p) => p.category).filter(Boolean)));
-    
-    return categories.map((cat) => {
-        const representativePhoto = photos.find((p) => p.category === cat);
-        return {
-          id: cat,
-          title: cat,
-          image: representativePhoto?.url || "",
-          count: photos.filter((p) => p.category === cat).length
-        };
-      });
-  }, [photos]);
+    const categoryMap = new Map();
+    const ignoredCategories: string[] = [];
+
+    const normalizeCategory = (value: string) =>
+      value
+        .toLowerCase()
+        .replace(/[^\w\s]/g, "")   // remove punctuation (., etc)
+        .trim()
+        .replace(/\s+/g, "-");     // spaces -> dashes
+
+    photos.forEach((p) => {
+      if (!p.category) return;
+
+      const raw = p.category.trim();
+      const normalized = normalizeCategory(raw);
+
+      const ignore = ["home-page", "hero", "utility"];
+
+      if (ignore.includes(normalized)) {
+        if (!ignoredCategories.includes(normalized)) {
+          ignoredCategories.push(normalized);
+        }
+        return;
+      }
+
+      if (!categoryMap.has(normalized)) {
+        categoryMap.set(normalized, {
+          id: normalized,          // URL-safe
+          displayTitle: raw,       // UI-safe
+          image: p.url,
+          count: 0,
+        });
+      }
+
+      categoryMap.get(normalized).count += 1;
+    });
+
+  const result = Array.from(categoryMap.values());
+
+  console.log("--- DEBUG: PROCESSING LOGIC ---");
+  console.log("Ignored:", ignoredCategories);
+  console.log("Final:", result.map((c) => c.displayTitle));
+
+  return result;
+}, [photos]);
 
   return (
     <>
@@ -49,7 +85,6 @@ const CollectionsPage = () => {
 
       <main className="min-h-screen bg-[#F9F7F2] text-[#1a1a1a] pt-32 pb-32 px-6 md:px-12 lg:px-20">
         
-        {/* TOP NAV */}
         <div className="flex justify-between items-center mb-20">
             <Link href="/" className="inline-flex items-center gap-3 text-[9px] uppercase tracking-[0.5em] text-black/30 hover:text-black transition-all group">
                 <ArrowLeft size={12} className="group-hover:-translate-x-2 transition-transform" />
@@ -58,7 +93,6 @@ const CollectionsPage = () => {
             <p className="text-[9px] uppercase tracking-[0.4em] text-black/40 font-bold">Archives / 2026</p>
         </div>
 
-        {/* SECTION HEADER */}
         <header className="mb-24 border-l border-black/10 pl-8">
           <h2 className="text-[10px] uppercase tracking-[0.6em] text-[#8C7355] font-bold mb-4">The Collections</h2>
           <h1 className="font-serif text-5xl md:text-7xl font-light tracking-tighter italic">
@@ -79,11 +113,10 @@ const CollectionsPage = () => {
                 href={`/gallery?category=${encodeURIComponent(col.id)}`}
                 className="group flex flex-col space-y-6"
               >
-                {/* IMAGE CARD */}
                 <div className="relative aspect-[4/5] overflow-hidden bg-[#e5e5e1]">
                   <Image 
                     src={col.image} 
-                    alt={col.title} 
+                    alt={col.displayTitle} 
                     fill 
                     unoptimized
                     priority={index < 3}
@@ -91,10 +124,8 @@ const CollectionsPage = () => {
                     className="object-cover transition-transform duration-[1.5s] ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:scale-110"
                   />
                   
-                  {/* OVERLAY */}
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-500 z-10" />
 
-                  {/* PLUS ICON */}
                   <div className="absolute bottom-8 right-8 z-20 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-y-4 group-hover:translate-y-0">
                     <div className="bg-white/90 backdrop-blur-md p-4 rounded-full text-black shadow-xl">
                       <Plus size={20} />
@@ -102,11 +133,10 @@ const CollectionsPage = () => {
                   </div>
                 </div>
 
-                {/* CARD TEXT */}
                 <div className="space-y-2 px-1">
                   <div className="flex items-center justify-between">
                       <h3 className="font-serif text-3xl font-light tracking-tight group-hover:italic transition-all duration-500 capitalize">
-                          {col.title}
+                          {col.displayTitle}
                       </h3>
                       <div className="h-[1px] w-0 group-hover:w-12 bg-black/20 transition-all duration-700" />
                   </div>
@@ -119,7 +149,6 @@ const CollectionsPage = () => {
           </div>
         )}
 
-        {/* FOOTER */}
         <footer className="mt-52 pt-24 border-t border-black/5 flex flex-col md:flex-row justify-between items-center gap-12">
             <div className="text-center md:text-left">
                 <p className="text-[9px] uppercase tracking-[0.5em] text-black/30 font-bold mb-2">Inquiries</p>

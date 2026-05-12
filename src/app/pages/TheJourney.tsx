@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { getImageUrl } from "@/services/api";
 
 const TheJourney: React.FC = () => {
-    const image = "iso-0385-1776791695.jpg";
+    const image = "thejourney-3-1778440703.jpg";
 
     return (
         <section className="bg-white py-24 md:py-44 px-6 md:px-20 border-y border-zinc-50 overflow-hidden relative">
