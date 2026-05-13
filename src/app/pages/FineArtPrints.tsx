@@ -31,21 +31,13 @@ const FineArtPrints: React.FC = () => {
         if (!active || !Array.isArray(data) || data.length === 0) return;
         const imageUrls = data
           .filter((photo: any) => {
-            const category = photo.category?.toString().trim();
             const filename = (photo.image_url || photo.url || "").toString().toLowerCase();
-            const title = photo.title?.toString().toLowerCase() || "";
-            return Boolean(category) && !title.includes("journey") && !filename.includes("thejourney");
+            return !filename.includes("journey");
           })
-          .map((photo: any) => photo.image_url || photo.url || "")
-          .filter((src: string) => typeof src === "string" && src.trim().length > 0);
+          .map((photo: any) => photo.image_url || photo.url || "");
 
         if (imageUrls.length > 0) {
-          const maxCount = Math.min(5, imageUrls.length);
-          const minCount = Math.min(3, maxCount);
-          const pickCount = minCount === maxCount
-            ? maxCount
-            : Math.floor(Math.random() * (maxCount - minCount + 1)) + minCount;
-          setImages(pickRandomImages(imageUrls, pickCount));
+          setImages(pickRandomImages(imageUrls, 5));
           setCurrentImage(0);
         }
       } catch (error) {
@@ -65,41 +57,35 @@ const FineArtPrints: React.FC = () => {
 
   return (
     <section className="fap-section">
-
-      {/* ── FRAME (dominant, left/top) ── */}
-      <div className="fap-frame-col group/frame">
-        <div className="fap-glow" aria-hidden="true" />
+      <div className="fap-frame-col">
+        <div className="fap-glow" />
 
         <div className="fap-matte">
-          {/* image */}
           <div className="fap-img-area">
-            <AnimatePresence mode="wait">
+            {/* popLayout prevents the container from jumping during transition */}
+            <AnimatePresence mode="popLayout">
               <motion.div
-                key={currentImage}
+                key={images[currentImage]}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 1.8, ease: "easeInOut" }}
-                style={{ position: "absolute", inset: 0 }}
+                transition={{ duration: 1.5, ease: "easeInOut" }}
+                className="fap-motion-container"
               >
                 <Image
                   src={getImageUrl(images[currentImage])}
-                  alt="Fine Art Print"
+                  alt="Fine Art"
                   fill
                   unoptimized
                   priority
-                  sizes="(max-width: 1024px) 95vw, 65vw"
                   className="fap-img"
-                  onContextMenu={(e) => e.preventDefault()}
-                  onDragStart={(e) => e.preventDefault()}
                 />
-                <div className="fap-vignette" aria-hidden="true" />
+                <div className="fap-vignette" />
               </motion.div>
             </AnimatePresence>
           </div>
 
-          {/* mat label — inside white matte below image */}
-          <div className="fap-mat-row" aria-hidden="true">
+          <div className="fap-mat-row">
             <div>
               <p className="fap-mat-edition">Edition No. 0{currentImage + 1} / 25</p>
               <p className="fap-mat-series">Mount Kilimanjaro Series</p>
@@ -108,12 +94,10 @@ const FineArtPrints: React.FC = () => {
           </div>
         </div>
 
-        {/* dot nav */}
         <div className="fap-dots">
           {images.map((_, i) => (
             <button
               key={i}
-              aria-label={`View print ${i + 1}`}
               onClick={() => setCurrentImage(i)}
               className={`fap-dot ${i === currentImage ? "is-active" : ""}`}
             />
@@ -121,266 +105,106 @@ const FineArtPrints: React.FC = () => {
         </div>
       </div>
 
-      {/* ── COPY (secondary, right/bottom) ── */}
       <div className="fap-copy-col">
         <div className="fap-eyebrow">
-          <span className="fap-eyebrow__line" aria-hidden="true" />
+          <span className="fap-eyebrow__line" />
           <span className="fap-eyebrow__text">Limited Acquisition</span>
         </div>
-
-        <h2 className="fap-headline">
-          Fine Art<br /><em>Prints</em>
-        </h2>
-
-        <div className="fap-rule" aria-hidden="true" />
-
-        <p className="fap-lead">
-          Each photograph is available as a carefully produced fine art print.
-        </p>
+        <h2 className="fap-headline">Fine Art<br /><em>Prints</em></h2>
+        <div className="fap-rule" />
+        <p className="fap-lead">Each photograph is available as a carefully produced fine art print.</p>
         <p className="fap-body">
-          Printed on museum-quality paper and available in limited editions,
-          these pieces are created for collectors who wish to bring a piece
-          of the wild into their space.
+          Printed on museum-quality paper and available in limited editions, these pieces are created for collectors who wish to bring a piece of the wild into their space.
         </p>
       </div>
 
-      {/* ════ STYLES ════ */}
       <style jsx>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Syne:wght@700&display=swap');
-
-        /* section shell */
         .fap-section {
-          background: #111111;
-          padding: 6rem 2rem 7rem;
-          overflow: hidden;
+          background: #111;
+          padding: 6rem 2rem;
           display: flex;
           flex-direction: column;
-          align-items: flex-start;
           gap: 4rem;
           color: #F9F8F3;
+          min-height: 100vh;
+          justify-content: center;
         }
-        @media (min-width: 768px) { .fap-section { padding: 8rem 4rem 9rem; } }
-        @media (min-width: 1024px) {
-          .fap-section {
-            flex-direction: row;
-            align-items: flex-start;
-            gap: 6rem;
-            padding: 9rem 6rem 10rem;
-          }
-        }
-        @media (min-width: 1280px) { .fap-section { padding: 11rem 9rem 12rem; gap: 8rem; } }
 
-        /* ── Frame col ── */
+        @media (min-width: 1024px) {
+          .fap-section { flex-direction: row; align-items: center; gap: 8rem; padding: 0 10%; }
+        }
+
         .fap-frame-col {
           position: relative;
           width: 100%;
-          flex-shrink: 0;
+          max-width: 700px;
           display: flex;
           flex-direction: column;
           align-items: center;
-          gap: 1.75rem;
-        }
-        @media (min-width: 1024px) { .fap-frame-col { width: 60%; } }
-
-        /* ambient glow behind frame */
-        .fap-glow {
-          position: absolute;
-          inset: -80px;
-          background: radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0.035) 0%, transparent 68%);
-          pointer-events: none;
-          z-index: 0;
+          gap: 2rem;
         }
 
-        /* white matte */
         .fap-matte {
-          position: relative;
-          z-index: 1;
-          width: 100%;
           background: #ede9df;
-          padding: 1.75rem 1.75rem 0;
-          box-shadow:
-            0 2px 0 rgba(255,255,255,0.05) inset,
-            0 0 0 1px rgba(255,255,255,0.03),
-            0 40px 80px -10px rgba(0,0,0,0.65),
-            0 80px 160px -30px rgba(0,0,0,0.5);
-          transition: transform 1.2s cubic-bezier(0.16,1,0.3,1),
-                      box-shadow 1.2s ease;
-        }
-        @media (min-width: 640px) { .fap-matte { padding: 2.25rem 2.25rem 0; } }
-
-        .fap-frame-col:hover .fap-matte {
-          transform: rotate(-0.7deg) translateY(-8px);
-          box-shadow:
-            0 2px 0 rgba(255,255,255,0.06) inset,
-            0 0 0 1px rgba(255,255,255,0.04),
-            0 70px 140px -10px rgba(0,0,0,0.8),
-            0 120px 220px -40px rgba(0,0,0,0.6);
-        }
-
-        /* image zone */
-        .fap-img-area {
+          width: 100%;
+          padding: 2rem 2rem 0;
+          box-shadow: 0 50px 100px -20px rgba(0,0,0,0.7);
           position: relative;
-          aspect-ratio: 3 / 2;
-          overflow: hidden;
-          background: #1e1e1c;
-        }
-
-        .fap-img {
-          object-fit: cover;
-          user-select: none;
-          pointer-events: none;
-          filter: saturate(0.82) brightness(0.93);
-          transition: transform 5s cubic-bezier(0.16,1,0.3,1),
-                      filter 2s ease;
-        }
-        .fap-frame-col:hover .fap-img {
-          transform: scale(1.05);
-          filter: saturate(1) brightness(1);
-        }
-
-        /* inner image shadow */
-        .fap-vignette {
-          position: absolute;
-          inset: 0;
-          box-shadow: inset 0 0 60px rgba(0,0,0,0.25);
-          pointer-events: none;
           z-index: 2;
         }
 
-        /* mat caption row */
+        .fap-img-area {
+          position: relative;
+          width: 100%;
+          aspect-ratio: 3 / 2;
+          overflow: hidden;
+          background: #000;
+        }
+
+        /* Essential for Framer Motion + Next Image Fill */
+        :global(.fap-motion-container) {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+        }
+
+        /* This fixes the stretching */
+        :global(.fap-img) {
+          object-fit: cover !important;
+          object-position: center;
+        }
+
+        .fap-vignette {
+          position: absolute;
+          inset: 0;
+          box-shadow: inset 0 0 50px rgba(0,0,0,0.3);
+          pointer-events: none;
+        }
+
         .fap-mat-row {
           display: flex;
           justify-content: space-between;
-          align-items: flex-end;
-          padding: 1.1rem 0.4rem 1.5rem;
-          user-select: none;
-        }
-        @media (min-width: 640px) { .fap-mat-row { padding: 1.35rem 0.6rem 2rem; } }
-
-        .fap-mat-edition {
-          font-family: 'Syne', sans-serif;
-          font-size: 6.5px;
-          letter-spacing: 0.44em;
-          text-transform: uppercase;
-          font-weight: 700;
-          color: rgba(0,0,0,0.2);
-          margin-bottom: 0.35rem;
-        }
-        .fap-mat-series {
-          font-family: 'Cormorant Garamond', serif;
-          font-size: 10.5px;
-          font-style: italic;
-          color: rgba(0,0,0,0.26);
-          font-weight: 300;
-        }
-        .fap-mat-sig {
-          font-family: 'Cormorant Garamond', serif;
-          font-size: 16px;
-          font-style: italic;
-          color: rgba(0,0,0,0.26);
-          font-weight: 300;
+          padding: 1.5rem 0.5rem 2rem;
+          color: rgba(0,0,0,0.3);
+          font-family: serif;
         }
 
-        /* dot nav */
-        .fap-dots {
-          display: flex;
-          gap: 0.55rem;
-          align-items: center;
-          z-index: 1;
-        }
+        .fap-mat-edition { font-size: 8px; text-transform: uppercase; letter-spacing: 2px; font-weight: bold; }
+        .fap-mat-sig { font-style: italic; font-size: 1.2rem; }
+
+        .fap-dots { display: flex; gap: 10px; }
         .fap-dot {
-          height: 1px;
-          width: 20px;
-          padding: 7px 0;
-          background-clip: content-box;
-          background: rgba(249,248,243,0.14);
-          border: none;
-          cursor: pointer;
-          transition: width 0.35s ease, background 0.35s ease;
+          height: 2px; width: 20px; background: rgba(255,255,255,0.2);
+          border: none; cursor: pointer; transition: 0.3s;
         }
-        .fap-dot.is-active {
-          width: 42px;
-          background: rgba(249,248,243,0.55);
-          background-clip: content-box;
-        }
-        .fap-dot:focus-visible { outline: 1px solid rgba(249,248,243,0.3); outline-offset: 3px; }
+        .fap-dot.is-active { width: 40px; background: #fff; }
 
-        /* ── Copy col ── */
-        .fap-copy-col {
-          width: 100%;
-          display: flex;
-          flex-direction: column;
-          gap: 1.75rem;
-        }
-        @media (min-width: 1024px) {
-          .fap-copy-col {
-            width: 40%;
-            flex-shrink: 0;
-            padding-top: 2rem;
-          }
-        }
-
-        .fap-eyebrow {
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-        }
-        .fap-eyebrow__line {
-          display: block;
-          height: 1px;
-          width: 2rem;
-          flex-shrink: 0;
-          background: rgba(249,248,243,0.14);
-        }
-        .fap-eyebrow__text {
-          font-family: 'Syne', sans-serif;
-          font-size: 7.5px;
-          letter-spacing: 0.52em;
-          text-transform: uppercase;
-          color: rgba(249,248,243,0.28);
-          font-weight: 700;
-        }
-
-        .fap-headline {
-          font-family: 'Cormorant Garamond', serif;
-          font-size: clamp(3.2rem, 6vw, 5.5rem);
-          font-weight: 300;
-          letter-spacing: -0.035em;
-          line-height: 0.9;
-          color: #F9F8F3;
-          margin: 0;
-        }
-        .fap-headline em {
-          font-style: italic;
-          color: rgba(249,248,243,0.4);
-        }
-
-        .fap-rule {
-          height: 1px;
-          width: 3rem;
-          background: rgba(249,248,243,0.08);
-        }
-
-        .fap-lead {
-          font-family: 'Cormorant Garamond', serif;
-          font-size: clamp(1.05rem, 2vw, 1.3rem);
-          font-style: italic;
-          font-weight: 300;
-          line-height: 1.75;
-          color: rgba(249,248,243,0.65);
-          letter-spacing: -0.01em;
-        }
-        .fap-body {
-          font-size: 13.5px;
-          line-height: 2.15;
-          color: rgba(249,248,243,0.35);
-          font-weight: 400;
-          letter-spacing: 0.01em;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .fap-matte, .fap-img { transition: opacity 0.3s ease; }
-        }
+        .fap-copy-col { max-width: 450px; }
+        .fap-headline { font-size: 4rem; font-family: serif; line-height: 1; margin: 1rem 0; }
+        .fap-headline em { font-style: italic; opacity: 0.5; }
+        .fap-rule { height: 1px; width: 40px; background: rgba(255,255,255,0.2); margin: 2rem 0; }
+        .fap-body { opacity: 0.4; line-height: 1.8; }
       `}</style>
     </section>
   );
