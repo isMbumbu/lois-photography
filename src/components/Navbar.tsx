@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image"; // Import the Image component
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Search, ShoppingBag, X, User, ChevronDown, ArrowUpRight } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
@@ -60,16 +60,17 @@ const Navbar: React.FC = () => {
           scrolled ? "bg-black/80 backdrop-blur-xl border-b border-white/5" : "bg-transparent"
         }`}
       >
-        <div className={`absolute inset-0 bg-gradient-to-b from-black/80 to-transparent pointer-events-none -z-10 h-32 transition-opacity duration-700 ${scrolled ? 'opacity-0' : 'opacity-100'}`} />
+        {/* Shadow Scrim for better readability on light hero images */}
+        <div className={`absolute inset-0 bg-gradient-to-b from-black/60 to-transparent pointer-events-none -z-10 h-32 transition-opacity duration-700 ${scrolled ? 'opacity-0' : 'opacity-100'}`} />
 
-        {/* LOGO SECTION - Updated to use logo.png */}
+        {/* LOGO SECTION - Updated to use the transparent logo.png */}
         <Link href="/" className="relative z-50 group">
           <Image 
-            src="/best.png" 
+            src="/logo.png" 
             alt="Isoi Luseka Logo" 
-            width={120} 
-            height={40} 
-            className="h-auto w-auto max-h-10 md:max-h-12 object-contain brightness-0 invert" 
+            width={180} 
+            height={60} 
+            className="h-auto w-auto max-h-12 md:max-h-16 object-contain" 
             priority
           />
         </Link>
@@ -140,13 +141,12 @@ const Navbar: React.FC = () => {
             className="fixed inset-0 z-[120] bg-black text-white p-8 md:p-16 flex flex-col"
           >
             <div className="flex justify-between items-center mb-20">
-              {/* MOBILE LOGO UPDATED */}
               <Image 
                 src="/logo.png" 
                 alt="Isoi Luseka Logo" 
-                width={100} 
-                height={35} 
-                className="h-auto w-auto brightness-0 invert"
+                width={140} 
+                height={45} 
+                className="h-auto w-auto object-contain"
               />
               <button onClick={() => setIsMenuOpen(false)} className="p-3 border border-white/10 rounded-full hover:bg-white hover:text-black transition-all">
                 <X size={24} strokeWidth={1} />
