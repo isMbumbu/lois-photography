@@ -65,7 +65,7 @@ const Navbar: React.FC = () => {
         {/* LOGO SECTION - Updated to use logo.png */}
         <Link href="/" className="relative z-50 group">
           <Image 
-            src="/icon.png" 
+            src="/best.png" 
             alt="Isoi Luseka Logo" 
             width={120} 
             height={40} 
