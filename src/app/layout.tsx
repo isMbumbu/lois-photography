@@ -10,6 +10,9 @@ const inter = Inter({ subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "Isoi Luseka | Photography",
   description: "Capturing the quiet power of the wild.",
+  icons: {
+    icon: "/best.png",
+  },
 };
 
 export default function RootLayout({

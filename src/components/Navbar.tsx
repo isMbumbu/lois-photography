@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation"; // Added to handle active states
+import Image from "next/image"; // Import the Image component
+import { usePathname } from "next/navigation";
 import { Search, ShoppingBag, X, User, ChevronDown, ArrowUpRight } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { toggleCart } from "@/lib/features/cartSlice";
-import { motion, AnimatePresence, Variants } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 
 const Navbar: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -22,8 +23,6 @@ const Navbar: React.FC = () => {
 
   useEffect(() => {
     setIsMounted(true);
-    
-    // Handle scroll state for a cleaner "fixed" look
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
 
@@ -56,24 +55,26 @@ const Navbar: React.FC = () => {
 
   return (
     <>
-      {/* REMOVED: mix-blend-difference (This makes nav look messy on complex images)
-          ADDED: Backdrop Blur and dynamic background opacity
-      */}
       <nav 
         className={`fixed top-0 left-0 w-full z-[100] flex justify-between items-center px-6 md:px-20 py-5 md:py-8 transition-all duration-500 ${
           scrolled ? "bg-black/80 backdrop-blur-xl border-b border-white/5" : "bg-transparent"
         }`}
       >
-        {/* Shadow Scrim for better readability on white sky images */}
         <div className={`absolute inset-0 bg-gradient-to-b from-black/80 to-transparent pointer-events-none -z-10 h-32 transition-opacity duration-700 ${scrolled ? 'opacity-0' : 'opacity-100'}`} />
 
+        {/* LOGO SECTION - Updated to use logo.png */}
         <Link href="/" className="relative z-50 group">
-          <span className="font-serif text-white text-xl md:text-2xl tracking-tighter italic font-bold">
-            Isoi Luseka.
-          </span>
+          <Image 
+            src="/icon.png" 
+            alt="Isoi Luseka Logo" 
+            width={120} 
+            height={40} 
+            className="h-auto w-auto max-h-10 md:max-h-12 object-contain brightness-0 invert" 
+            priority
+          />
         </Link>
 
-        {/* DESKTOP NAV - Simplified Spacing */}
+        {/* DESKTOP NAV */}
         <div className="hidden lg:flex gap-10 text-[9px] uppercase tracking-[0.4em] font-black items-center text-white">
           <Link href={`${GALLERY_PATH}?category=Limited Edition`} className="hover:text-white/40 transition-colors">Limited Editions</Link>
           
@@ -105,7 +106,7 @@ const Navbar: React.FC = () => {
           <Link href="/contact" className="hover:text-white/40 transition-colors">Inquiries</Link>
         </div>
 
-        {/* UTILITIES - Better Alignment */}
+        {/* UTILITIES */}
         <div className="flex items-center gap-4 md:gap-8 text-white">
           <div className="flex items-center gap-4 md:gap-6 pr-4 md:pr-6 border-r border-white/10">
             <Search size={18} strokeWidth={1.5} className="cursor-pointer hover:opacity-50 transition-all" />
@@ -119,7 +120,6 @@ const Navbar: React.FC = () => {
             </button>
           </div>
 
-          {/* Hamburger */}
           <button className="lg:hidden flex flex-col gap-1.5 group" onClick={() => setIsMenuOpen(true)}>
             <div className="w-6 h-[1px] bg-white group-hover:w-4 transition-all" />
             <div className="w-4 h-[1px] bg-white ml-auto group-hover:w-6 transition-all" />
@@ -132,7 +132,7 @@ const Navbar: React.FC = () => {
         </div>
       </nav>
 
-      {/* MOBILE MENU - Full Screen Blur */}
+      {/* MOBILE MENU */}
       <AnimatePresence>
         {isMenuOpen && (
           <motion.div 
@@ -140,7 +140,14 @@ const Navbar: React.FC = () => {
             className="fixed inset-0 z-[120] bg-black text-white p-8 md:p-16 flex flex-col"
           >
             <div className="flex justify-between items-center mb-20">
-              <span className="font-serif text-2xl italic font-bold">Isoi Luseka.</span>
+              {/* MOBILE LOGO UPDATED */}
+              <Image 
+                src="/logo.png" 
+                alt="Isoi Luseka Logo" 
+                width={100} 
+                height={35} 
+                className="h-auto w-auto brightness-0 invert"
+              />
               <button onClick={() => setIsMenuOpen(false)} className="p-3 border border-white/10 rounded-full hover:bg-white hover:text-black transition-all">
                 <X size={24} strokeWidth={1} />
               </button>
