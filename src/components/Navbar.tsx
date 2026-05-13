@@ -66,7 +66,7 @@ const Navbar: React.FC = () => {
         {/* LOGO SECTION - Updated to use the transparent logo.png */}
         <Link href="/" className="relative z-50 group">
           <Image 
-            src="/logo.png" 
+            src="/logo2.png" 
             alt="Isoi Luseka Logo" 
             width={180} 
             height={60} 
@@ -142,7 +142,7 @@ const Navbar: React.FC = () => {
           >
             <div className="flex justify-between items-center mb-20">
               <Image 
-                src="/logo.png" 
+                src="/logo2.png" 
                 alt="Isoi Luseka Logo" 
                 width={140} 
                 height={45} 
