@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   title: "Isoi Luseka | Photography",
   description: "Capturing the quiet power of the wild.",
   icons: {
-    icon: "/best.png",
+    icon: "/icon.png",
   },
 };
 
