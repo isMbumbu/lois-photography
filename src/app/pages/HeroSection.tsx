@@ -1,89 +1,513 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react"; // Import the arrow
+import { ArrowRight } from "lucide-react";
 import { getImageUrl } from "@/services/api";
 
 const HeroSection: React.FC = () => {
+  const [mounted, setMounted] = useState(false);
+  const [textVisible, setTextVisible] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const t = setTimeout(() => setTextVisible(true), 400);
+    return () => clearTimeout(t);
+  }, []);
 
   return (
-    <section className="relative min-h-[100svh] w-full flex flex-col bg-[#050505] overflow-hidden">
-      
-      {/* 1. TEXTURE & GRAIN */}
-      <div className="absolute inset-0 z-40 pointer-events-none opacity-[0.03] bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
+    <section
+      className="hero-root"
+      aria-label="Hero – Isoi Luseka Photography"
+    >
+      {/* FILM GRAIN */}
+      <div className="hero-grain" aria-hidden="true" />
 
-      {/* 2. TOP GRADIENT */}
-      <div className="absolute top-0 left-0 w-full h-64 bg-gradient-to-b from-black/60 via-black/20 to-transparent z-10 pointer-events-none" />
-
-      {/* 3. BACKGROUND */}
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        <div className="relative w-full h-full animate-mobilePan transition-transform">
+      {/* BACKGROUND IMAGE */}
+      <div className="hero-bg" aria-hidden="true">
+        {mounted && (
+          <div className="hero-img-wrap">
             <Image
-              src={getImageUrl("hero-safari-1775630296.jpeg")}
-              alt="African Elephant in the wild landscape - Isoi Luseka Photography"
+              src={getImageUrl("thejourney-2-1778354211.jpg")}
+              alt=""
               fill
-              unoptimized
               priority
-              quality={100}
-              className="object-cover object-[98%_center] md:object-center saturate-[1.05] contrast-[1.02]"
+              unoptimized
+              className="hero-img"
+              sizes="100vw"
             />
-        </div>
-        <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/30 to-transparent z-10" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent z-10" />
+          </div>
+        )}
+        <div className="hero-overlay hero-overlay--left"   />
+        <div className="hero-overlay hero-overlay--bottom" />
+        <div className="hero-overlay hero-overlay--top"    />
       </div>
 
-      {/* 4. HERO CONTENT */}
-      <div className="relative z-20 flex-1 flex flex-col justify-center px-8 md:px-24 pt-40 pb-12">
-        <div className="max-w-4xl space-y-12 md:space-y-16">
-          <div className="space-y-6">
-            <p className="text-white/30 uppercase tracking-[0.6em] text-[8px] md:text-[9px] font-bold animate-fadeIn">
-              EST. 2025 — Nairobi, Kenya
-            </p>
-            <h1 className="font-serif text-white text-[10vw] sm:text-5xl md:text-7xl leading-[1.15] font-extralight tracking-tight drop-shadow-2xl">
-              Capturing the <span className="italic font-normal">quiet power</span> <br />
-              of the wild <span className="font-sans font-thin text-2xl md:text-5xl opacity-20 mx-2">&</span> <br />
-              the depth of landscapes.
-            </h1>
-          </div>
+      {/* MAIN CONTENT – centred horizontally & vertically */}
+      <div className="hero-body">
+        <div className="hero-content">
 
-          <div className="flex flex-col sm:flex-row gap-6">
-            <Link 
-              href="/pages/gallery" 
-              className="group flex items-center justify-center gap-4 px-12 py-5 bg-white text-black text-[10px] tracking-[0.4em] font-bold uppercase transition-all hover:bg-neutral-200 active:scale-95 shadow-2xl"
+          {/* Provenance tag */}
+          <p
+            className={`hero-tag ${textVisible ? "is-visible" : ""}`}
+            style={{ transitionDelay: "0.1s" }}
+          >
+            <span className="hero-tag__dash" aria-hidden="true" />
+            <span>Est. 2025 &nbsp;·&nbsp; Nairobi, Kenya</span>
+            <span className="hero-tag__dash" aria-hidden="true" />
+          </p>
+
+          {/* Headline */}
+          <h1 className="hero-headline" aria-label="Capturing the quiet power of the wild.">
+            <span
+              className={`hero-line hero-line--1 ${textVisible ? "is-visible" : ""}`}
+              style={{ transitionDelay: "0.25s" }}
+              aria-hidden="true"
             >
-               <span>Explore Gallery</span>
-               <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform duration-300" />
+              Capturing the
+            </span>
+            <span
+              className={`hero-line hero-line--2 ${textVisible ? "is-visible" : ""}`}
+              style={{ transitionDelay: "0.45s" }}
+              aria-hidden="true"
+            >
+              <em>quiet power</em>
+            </span>
+            <span
+              className={`hero-line hero-line--3 ${textVisible ? "is-visible" : ""}`}
+              style={{ transitionDelay: "0.65s" }}
+              aria-hidden="true"
+            >
+              of the wild.
+            </span>
+          </h1>
+
+          {/* Sub-copy */}
+          <p
+            className={`hero-sub ${textVisible ? "is-visible" : ""}`}
+            style={{ transitionDelay: "0.85s" }}
+          >
+            Wildlife &amp; landscape photography from East Africa.
+          </p>
+
+          {/* CTA */}
+          <div
+            className={`hero-cta ${textVisible ? "is-visible" : ""}`}
+            style={{ transitionDelay: "1.05s" }}
+          >
+            <Link href="/pages/gallery" className="hero-btn">
+              <span>Explore Gallery</span>
+              <ArrowRight size={14} className="hero-btn__arrow" aria-hidden="true" />
             </Link>
           </div>
+
         </div>
       </div>
 
-      {/* 5. FOOTER DETAIL */}
-      <div className="relative z-20 px-8 md:px-20 py-12 flex justify-between items-end border-t border-white/5 shrink-0">
-          <div className="hidden md:block space-y-2">
-             <p className="text-[7px] tracking-[0.5em] uppercase text-white/20 font-bold">Series 01</p>
-             <p className="text-[10px] tracking-[0.2em] uppercase text-white/40 font-medium italic">Amboseli Horizons</p>
-          </div>
-          <div className="flex flex-col items-center gap-6 mx-auto md:mx-0">
-             <div className="w-[1px] h-16 bg-gradient-to-b from-white/30 to-transparent"></div>
-             <span className="text-[7px] tracking-[0.6em] uppercase text-white/20 font-bold rotate-180 [writing-mode:vertical-lr]">Scroll</span>
-          </div>
-      </div>
+      {/* BOTTOM BAR */}
+      <footer
+        className={`hero-footer ${textVisible ? "is-visible" : ""}`}
+        style={{ transitionDelay: "1.3s" }}
+        aria-hidden="true"
+      >
+        <div className="hero-footer__line" />
+        <span className="hero-footer__label">Scroll to discover</span>
+        <div className="hero-footer__line" />
+      </footer>
+
+      {/* IMAGE CREDIT */}
+      <p
+        className={`hero-credit ${textVisible ? "is-visible" : ""}`}
+        style={{ transitionDelay: "1.5s" }}
+        aria-label="Photo credit: Isoi Luseka"
+      >
+        © Isoi Luseka
+      </p>
 
       <style jsx global>{`
-        @keyframes mobilePan {
-          0% { transform: scale(1) translateX(0); }
-          50% { transform: scale(1.05) translateX(-2%); }
-          100% { transform: scale(1) translateX(0); }
+        /* ─────────────────────────────────────────
+           ROOT
+        ───────────────────────────────────────── */
+        .hero-root {
+          position: relative;
+          height: 100vh;
+          height: 100svh;
+          width: 100%;
+          display: flex;
+          flex-direction: column;
+          background: #060606;
+          overflow: hidden;
+          contain: layout paint;
         }
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
+
+        /* ─────────────────────────────────────────
+           FILM GRAIN
+        ───────────────────────────────────────── */
+        .hero-grain {
+          position: absolute;
+          inset: 0;
+          z-index: 50;
+          pointer-events: none;
+          background-image: url('https://grainy-gradients.vercel.app/noise.svg');
+          opacity: 0.045;
+          mix-blend-mode: overlay;
         }
-        .animate-mobilePan { animation: mobilePan 40s ease-in-out infinite; will-change: transform; }
-        .animate-fadeIn { animation: fadeIn 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+
+        /* ─────────────────────────────────────────
+           BACKGROUND & ZOOM-OUT
+           hero-bg clips the scaled image so it
+           never bleeds outside the section bounds.
+        ───────────────────────────────────────── */
+        .hero-bg {
+          position: absolute;
+          inset: 0;
+          z-index: 0;
+          overflow: hidden;
+        }
+
+        .hero-img-wrap {
+          position: absolute;
+          inset: 0;
+          will-change: transform, opacity;
+          transform-origin: 62% 50%;
+          animation: heroZoom 42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @media (max-width: 767px) {
+          .hero-img-wrap {
+            transform-origin: 50% 42%;
+            animation-duration: 52s;
+          }
+        }
+
+        @keyframes heroZoom {
+          0%   { transform: scale(1.28); opacity: 0.6; }
+          10%  { opacity: 1; }
+          100% { transform: scale(1.0); opacity: 1; }
+        }
+
+        .hero-img {
+          object-fit: cover;
+          object-position: 62% center;
+          filter: saturate(1.08) contrast(1.03) brightness(0.88);
+        }
+        @media (max-width: 767px) {
+          .hero-img {
+            object-position: 50% 42%;
+          }
+        }
+
+        /* ─────────────────────────────────────────
+           GRADIENT OVERLAYS
+        ───────────────────────────────────────── */
+        .hero-overlay {
+          position: absolute;
+          inset: 0;
+          z-index: 1;
+          pointer-events: none;
+        }
+
+        .hero-overlay--left {
+          background: linear-gradient(
+            to right,
+            rgba(4,4,4,0.55) 0%,
+            rgba(4,4,4,0.25) 42%,
+            transparent 68%
+          );
+        }
+        @media (max-width: 767px) {
+          .hero-overlay--left {
+            background: linear-gradient(
+              to right,
+              rgba(4,4,4,0.45) 0%,
+              transparent 100%
+            );
+          }
+        }
+
+        /* Strong bottom vignette ensures centred text always reads */
+        .hero-overlay--bottom {
+          background: linear-gradient(
+            to top,
+            rgba(4,4,4,0.97) 0%,
+            rgba(4,4,4,0.7)  18%,
+            rgba(4,4,4,0.3)  42%,
+            transparent      65%
+          );
+        }
+        @media (max-width: 767px) {
+          /* Radial centre-bottom pull on mobile for centred layout */
+          .hero-overlay--bottom {
+            background:
+              linear-gradient(to top, rgba(4,4,4,0.97) 0%, rgba(4,4,4,0.5) 22%, transparent 50%),
+              radial-gradient(ellipse 140% 80% at 50% 100%, rgba(4,4,4,0.6) 0%, transparent 70%);
+          }
+        }
+
+        .hero-overlay--top {
+          background: linear-gradient(
+            to bottom,
+            rgba(4,4,4,0.5) 0%,
+            transparent 28%
+          );
+        }
+
+        /* ─────────────────────────────────────────
+           BODY  – full-height flex, content centred
+        ───────────────────────────────────────── */
+        .hero-body {
+          position: relative;
+          z-index: 20;
+          flex: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0 1.5rem 3.5rem;
+        }
+        @media (min-width: 768px) {
+          .hero-body {
+            padding: 0 5rem 4.5rem;
+            align-items: flex-end;
+            justify-content: flex-start;
+          }
+        }
+
+        /* ─────────────────────────────────────────
+           CONTENT BLOCK
+        ───────────────────────────────────────── */
+        .hero-content {
+          width: 100%;
+          max-width: 52rem;
+          text-align: center;
+        }
+        @media (min-width: 768px) {
+          .hero-content { text-align: left; }
+        }
+
+        /* ─────────────────────────────────────────
+           PROVENANCE TAG
+        ───────────────────────────────────────── */
+        .hero-tag {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          font-size: 9px;
+          letter-spacing: 0.38em;
+          text-transform: uppercase;
+          color: rgba(255,255,255,0.38);
+          font-weight: 600;
+          margin: 0 0 1.4rem;
+          opacity: 0;
+          transform: translateY(8px);
+          transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+        @media (min-width: 768px) {
+          .hero-tag {
+            justify-content: flex-start;
+          }
+          /* Hide the right dash on desktop */
+          .hero-tag .hero-tag__dash:last-of-type { display: none; }
+        }
+        .hero-tag.is-visible { opacity: 1; transform: none; }
+        .hero-tag__dash {
+          display: block;
+          width: 22px;
+          height: 1px;
+          background: rgba(255,255,255,0.22);
+          flex-shrink: 0;
+        }
+
+        /* ─────────────────────────────────────────
+           HEADLINE
+        ───────────────────────────────────────── */
+        .hero-headline {
+          display: flex;
+          flex-direction: column;
+          gap: 0.06em;
+          margin: 0 0 1.6rem;
+          font-weight: 300;
+          line-height: 1.06;
+          letter-spacing: -0.02em;
+        }
+
+        .hero-line {
+          display: block;
+          color: #fff;
+          font-family: Georgia, 'Times New Roman', serif;
+          font-size: clamp(2.4rem, 8.5vw, 5rem);
+          font-weight: 300;
+          opacity: 0;
+          transform: translateY(24px) skewY(1.5deg);
+          transition:
+            opacity  0.9s cubic-bezier(0.22, 1, 0.36, 1),
+            transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .hero-line.is-visible { opacity: 1; transform: none; }
+
+        .hero-line--2 {
+          font-style: italic;
+          font-weight: 400;
+          color: rgba(255,255,255,0.82);
+          font-size: clamp(2.9rem, 10vw, 6rem);
+          letter-spacing: -0.03em;
+        }
+        .hero-line--3 {
+          font-weight: 200;
+          color: rgba(255,255,255,0.5);
+          font-size: clamp(1.9rem, 5.8vw, 3.6rem);
+          letter-spacing: -0.01em;
+        }
+
+        /* ─────────────────────────────────────────
+           SUB-COPY
+        ───────────────────────────────────────── */
+        .hero-sub {
+          font-size: 10px;
+          letter-spacing: 0.26em;
+          text-transform: uppercase;
+          color: rgba(255,255,255,0.28);
+          font-weight: 500;
+          margin: 0 0 2.2rem;
+          opacity: 0;
+          transform: translateY(8px);
+          transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+        .hero-sub.is-visible { opacity: 1; transform: none; }
+
+        /* ─────────────────────────────────────────
+           CTA
+        ───────────────────────────────────────── */
+        .hero-cta {
+          display: flex;
+          justify-content: center;
+          opacity: 0;
+          transform: translateY(10px);
+          transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+        @media (min-width: 768px) {
+          .hero-cta { justify-content: flex-start; }
+        }
+        .hero-cta.is-visible { opacity: 1; transform: none; }
+
+        .hero-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 12px;
+          padding: 14px 30px;
+          border: 1px solid rgba(255,255,255,0.85);
+          color: #fff;
+          font-size: 9px;
+          letter-spacing: 0.35em;
+          text-transform: uppercase;
+          font-weight: 700;
+          text-decoration: none;
+          position: relative;
+          overflow: hidden;
+          /* Touch target minimum */
+          min-height: 44px;
+          outline-offset: 3px;
+        }
+        .hero-btn:focus-visible {
+          outline: 2px solid rgba(255,255,255,0.8);
+        }
+        .hero-btn::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: #fff;
+          transform: translateX(-101%);
+          transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+          pointer-events: none;
+        }
+        .hero-btn:hover::before,
+        .hero-btn:focus-visible::before { transform: translateX(0); }
+        .hero-btn:hover,
+        .hero-btn:focus-visible { color: #060606; }
+        .hero-btn span,
+        .hero-btn__arrow { position: relative; z-index: 1; }
+        .hero-btn__arrow {
+          flex-shrink: 0;
+          transition: transform 0.3s ease;
+        }
+        .hero-btn:hover .hero-btn__arrow { transform: translateX(4px); }
+        @media (hover: none) {
+          .hero-btn:active { background: rgba(255,255,255,0.12); }
+        }
+
+        /* ─────────────────────────────────────────
+           FOOTER BAR
+        ───────────────────────────────────────── */
+        .hero-footer {
+          position: relative;
+          z-index: 20;
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 0 1.5rem 1.6rem;
+          opacity: 0;
+          transform: translateY(6px);
+          transition: opacity 0.9s ease, transform 0.9s ease;
+        }
+        @media (min-width: 768px) {
+          .hero-footer { padding: 0 5rem 1.8rem; }
+        }
+        .hero-footer.is-visible { opacity: 1; transform: none; }
+        .hero-footer__line {
+          flex: 1;
+          height: 1px;
+          background: rgba(255,255,255,0.1);
+          max-width: 80px;
+        }
+        .hero-footer__label {
+          font-size: 8px;
+          letter-spacing: 0.48em;
+          text-transform: uppercase;
+          color: rgba(255,255,255,0.2);
+          font-weight: 600;
+          white-space: nowrap;
+        }
+
+        /* ─────────────────────────────────────────
+           IMAGE CREDIT
+        ───────────────────────────────────────── */
+        .hero-credit {
+          position: absolute;
+          z-index: 20;
+          bottom: 1.4rem;
+          right: 1.5rem;
+          font-size: 8px;
+          letter-spacing: 0.2em;
+          text-transform: uppercase;
+          color: rgba(255,255,255,0.16);
+          font-weight: 500;
+          opacity: 0;
+          transition: opacity 1.2s ease;
+          pointer-events: none;
+          user-select: none;
+        }
+        .hero-credit.is-visible { opacity: 1; }
+
+        /* ─────────────────────────────────────────
+           REDUCED MOTION
+        ───────────────────────────────────────── */
+        @media (prefers-reduced-motion: reduce) {
+          .hero-img-wrap {
+            animation: none;
+            opacity: 1;
+            transform: scale(1);
+          }
+          .hero-line,
+          .hero-tag,
+          .hero-sub,
+          .hero-cta,
+          .hero-footer,
+          .hero-credit {
+            transition-duration: 0.2s !important;
+            transform: none !important;
+          }
+        }
       `}</style>
     </section>
   );

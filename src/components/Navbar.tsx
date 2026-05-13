@@ -137,7 +137,7 @@ const Navbar: React.FC = () => {
         {isMenuOpen && (
           <motion.div 
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[120] bg-black/95 backdrop-blur-2xl text-white p-8 md:p-16 flex flex-col"
+            className="fixed inset-0 z-[120] bg-black text-white p-8 md:p-16 flex flex-col"
           >
             <div className="flex justify-between items-center mb-20">
               <span className="font-serif text-2xl italic font-bold">Isoi Luseka.</span>
