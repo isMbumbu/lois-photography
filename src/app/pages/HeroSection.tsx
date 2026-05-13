@@ -209,48 +209,27 @@ const HeroSection: React.FC = () => {
         }
 
         .hero-overlay--left {
-          background: linear-gradient(
-            to right,
-            rgba(4,4,4,0.55) 0%,
-            rgba(4,4,4,0.25) 42%,
-            transparent 68%
-          );
+          background: transparent;
         }
         @media (max-width: 767px) {
           .hero-overlay--left {
-            background: linear-gradient(
-              to right,
-              rgba(4,4,4,0.45) 0%,
-              transparent 100%
-            );
+            background: transparent;
           }
         }
 
         /* Strong bottom vignette ensures centred text always reads */
         .hero-overlay--bottom {
-          background: linear-gradient(
-            to top,
-            rgba(4,4,4,0.97) 0%,
-            rgba(4,4,4,0.7)  18%,
-            rgba(4,4,4,0.3)  42%,
-            transparent      65%
-          );
+          background: transparent;
         }
         @media (max-width: 767px) {
           /* Radial centre-bottom pull on mobile for centred layout */
           .hero-overlay--bottom {
-            background:
-              linear-gradient(to top, rgba(4,4,4,0.97) 0%, rgba(4,4,4,0.5) 22%, transparent 50%),
-              radial-gradient(ellipse 140% 80% at 50% 100%, rgba(4,4,4,0.6) 0%, transparent 70%);
+            background: transparent;
           }
         }
 
         .hero-overlay--top {
-          background: linear-gradient(
-            to bottom,
-            rgba(4,4,4,0.5) 0%,
-            transparent 28%
-          );
+          background: transparent;
         }
 
         /* ─────────────────────────────────────────
