@@ -171,7 +171,7 @@ const CheckoutContent = () => {
             Gallery
           </Link>
           <span className="text-[8px] uppercase tracking-[0.55em] text-white/15 font-bold">
-            Print Acquisition
+            Print  Acquisition
           </span>
         </div>
 
