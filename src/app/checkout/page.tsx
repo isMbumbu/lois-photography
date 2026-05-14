@@ -60,6 +60,45 @@ const getPhotoUrl = (photo: CheckoutPhoto) => (
   photo.url || photo.src || getImageUrl(photo.image_url || "")
 );
 
+/* ─── Image Protection Overlay ────────────────────────────────────────────── */
+const ProtectedImage = ({
+  src,
+  alt,
+}: {
+  src: string;
+  alt: string;
+}) => (
+  <div className="protected-image-wrapper">
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      priority
+      unoptimized
+      draggable={false}
+      sizes="(max-width: 1023px) 100vw, 58vw"
+      className="object-contain p-6"
+      onContextMenu={(e) => e.preventDefault()}
+    />
+    {/* Invisible interaction-blocking overlay */}
+    <div
+      aria-hidden="true"
+      className="image-shield"
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+    />
+  </div>
+);
+
+/* ─── Step Label ───────────────────────────────────────────────────────────── */
+const StepLabel = ({ n, title }: { n: string; title: string }) => (
+  <div className="step-header">
+    <span className="step-number">{n}</span>
+    <h2 className="step-title">{title}</h2>
+  </div>
+);
+
+/* ─── Main Content ─────────────────────────────────────────────────────────── */
 const CheckoutContent = () => {
   const searchParams = useSearchParams();
   const photoId = searchParams.get("photo_id");
@@ -86,7 +125,6 @@ const CheckoutContent = () => {
         setLoading(false);
       }
     };
-
     loadPhoto();
   }, [photoId]);
 
@@ -98,7 +136,11 @@ const CheckoutContent = () => {
   const total = baseAmount + printOptionPrice;
   const imageUrl = useMemo(() => photo ? getPhotoUrl(photo) : "", [photo]);
   const isForSale = photo ? photo.is_for_sale !== false && photo.is_for_sale !== 0 : false;
-  const canSubmit = Boolean(photo && isForSale && total > 0 && customerEmail.trim() && customerPhone.trim() && paymentMethod === "daraja");
+  const canSubmit = Boolean(
+    photo && isForSale && total > 0 &&
+    customerEmail.trim() && customerPhone.trim() &&
+    paymentMethod === "daraja"
+  );
 
   const handleConfirmOrder = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -120,308 +162,718 @@ const CheckoutContent = () => {
       const stkResponse = result.stk_response;
 
       if (orderCreated && stkResponse?.ResponseCode === "0") {
-        setStatus({
-          kind: "success",
-          title: "Order created.",
-          body: "Check your phone to complete payment.",
-          orderId,
-        });
+        setStatus({ kind: "success", title: "Order created.", body: "Check your phone to complete payment.", orderId });
         return;
       }
-
       if (orderCreated) {
-        setStatus({
-          kind: "warning",
-          title: "Order created.",
-          body: "Your order was created, but the payment prompt could not be started. Please try payment again or contact support.",
-          orderId,
-        });
+        setStatus({ kind: "warning", title: "Order created.", body: "Your order was created, but the payment prompt could not be started. Please try payment again or contact support.", orderId });
         return;
       }
-
-      setStatus({
-        kind: "error",
-        title: "Order request failed.",
-        body: "Please review your checkout details and try again.",
-      });
+      setStatus({ kind: "error", title: "Order request failed.", body: "Please review your checkout details and try again." });
     } catch (error) {
       const body = error instanceof ApiRequestError
         ? error.message
         : "Please review your checkout details and try again.";
-
-      setStatus({
-        kind: "error",
-        title: "Order request failed.",
-        body,
-      });
+      setStatus({ kind: "error", title: "Order request failed.", body });
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <main className="min-h-screen bg-[#050505] text-white pt-28 md:pt-32">
-      <div className="mx-auto w-full max-w-7xl px-5 md:px-10 pb-16">
-        <div className="mb-10 flex items-center justify-between gap-6">
-          <Link
-            href="/pages/gallery"
-            className="inline-flex items-center gap-3 text-[9px] uppercase tracking-[0.45em] text-white/35 hover:text-white transition-colors"
-          >
-            <ChevronLeft size={16} strokeWidth={1.4} />
-            Gallery
-          </Link>
-          <span className="text-[8px] uppercase tracking-[0.55em] text-white/15 font-bold">
-            Print  Acquisition
-          </span>
-        </div>
+    <>
+      {/* ── Scoped styles ───────────────────────────────────────────────── */}
+      <style>{`
+        /* ── Tokens ─────────────────────────────────────────────────── */
+        :root {
+          --bg:        #060608;
+          --surface:   #0d0d10;
+          --surface2:  #13131a;
+          --border:    rgba(255,255,255,0.08);
+          --border-hi: rgba(255,255,255,0.22);
+          --text:      #f0f0f4;
+          --muted:     rgba(240,240,244,0.38);
+          --dim:       rgba(240,240,244,0.18);
+          --gold:      #c9a96e;
+          --gold-dim:  rgba(201,169,110,0.12);
+          --gold-line: rgba(201,169,110,0.25);
+          --success:   rgba(52,211,153,0.08);
+          --success-b: rgba(52,211,153,0.22);
+          --warn:      rgba(251,191,36,0.07);
+          --warn-b:    rgba(251,191,36,0.22);
+          --err:       rgba(248,113,113,0.07);
+          --err-b:     rgba(248,113,113,0.22);
+          --radius:    2px;
+        }
 
-        {loading ? (
-          <div className="flex min-h-[55vh] items-center justify-center">
-            <Loader2 className="animate-spin text-white/30" size={28} />
+        /* ── Image protection ───────────────────────────────────────── */
+        .protected-image-wrapper {
+          position: relative;
+          width: 100%;
+          height: 100%;
+        }
+        .image-shield {
+          position: absolute;
+          inset: 0;
+          z-index: 10;
+          user-select: none;
+          -webkit-user-select: none;
+          pointer-events: all;
+          background: transparent;
+        }
+
+        /* ── Checkout page ──────────────────────────────────────────── */
+        .co-page {
+          min-height: 100svh;
+          background: var(--bg);
+          color: var(--text);
+          padding-top: 7rem;
+          font-family: 'DM Sans', system-ui, sans-serif;
+        }
+
+        .co-inner {
+          margin: 0 auto;
+          width: 100%;
+          max-width: 1380px;
+          padding: 0 1.5rem 5rem;
+        }
+
+        /* ── Topbar ─────────────────────────────────────────────────── */
+        .co-topbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 3.5rem;
+          gap: 1rem;
+        }
+        .co-back {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+          font-size: 0.6rem;
+          font-weight: 700;
+          letter-spacing: 0.42em;
+          text-transform: uppercase;
+          color: var(--muted);
+          text-decoration: none;
+          transition: color 0.2s;
+        }
+        .co-back:hover { color: var(--text); }
+        .co-label {
+          font-size: 0.55rem;
+          font-weight: 800;
+          letter-spacing: 0.55em;
+          text-transform: uppercase;
+          color: var(--gold);
+          opacity: 0.7;
+        }
+
+        /* ── Layout grid ────────────────────────────────────────────── */
+        .co-grid {
+          display: grid;
+          gap: 3rem;
+        }
+        @media (min-width: 1024px) {
+          .co-grid { grid-template-columns: minmax(0, 1fr) 420px; gap: 4rem; }
+        }
+
+        /* ── Left: image + meta ─────────────────────────────────────── */
+        .co-left { display: flex; flex-direction: column; gap: 2rem; }
+
+        .co-img-frame {
+          position: relative;
+          aspect-ratio: 4/3;
+          background: var(--surface);
+          overflow: hidden;
+          /* Subtle inner border */
+          box-shadow: inset 0 0 0 1px var(--border);
+        }
+        /* Decorative corner accents */
+        .co-img-frame::before,
+        .co-img-frame::after {
+          content: '';
+          position: absolute;
+          width: 28px;
+          height: 28px;
+          border-color: var(--gold);
+          border-style: solid;
+          z-index: 20;
+          opacity: 0.45;
+        }
+        .co-img-frame::before { top: 14px; left: 14px; border-width: 1px 0 0 1px; }
+        .co-img-frame::after  { bottom: 14px; right: 14px; border-width: 0 1px 1px 0; }
+
+        .co-meta {
+          display: grid;
+          gap: 1.5rem;
+        }
+        @media (min-width: 640px) {
+          .co-meta { grid-template-columns: 1fr auto; align-items: end; }
+        }
+
+        .co-category {
+          font-size: 0.6rem;
+          font-weight: 800;
+          letter-spacing: 0.5em;
+          text-transform: uppercase;
+          color: var(--gold);
+          margin-bottom: 0.75rem;
+        }
+        .co-title {
+          font-family: 'Playfair Display', Georgia, serif;
+          font-size: clamp(2.6rem, 6vw, 5rem);
+          font-style: italic;
+          font-weight: 700;
+          line-height: 0.95;
+          letter-spacing: -0.02em;
+          color: var(--text);
+        }
+
+        .co-status-pill {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 0.5rem;
+          padding: 1rem 1.25rem;
+          border: 1px solid var(--border);
+          background: var(--surface);
+          white-space: nowrap;
+        }
+        .co-status-label {
+          font-size: 0.55rem;
+          font-weight: 800;
+          letter-spacing: 0.45em;
+          text-transform: uppercase;
+          color: var(--dim);
+        }
+        .co-status-value {
+          font-size: 0.78rem;
+          color: var(--muted);
+        }
+        .co-status-value.available { color: #6ee7b7; }
+
+        /* ── Right: sidebar ─────────────────────────────────────────── */
+        .co-aside {
+          display: flex;
+          flex-direction: column;
+          gap: 2.25rem;
+        }
+        @media (min-width: 1024px) {
+          .co-aside { position: sticky; top: 6.5rem; align-self: start; }
+        }
+
+        /* ── Section ────────────────────────────────────────────────── */
+        .co-section { display: flex; flex-direction: column; gap: 1.25rem; }
+
+        .step-header {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+          padding-bottom: 1rem;
+          border-bottom: 1px solid var(--border);
+        }
+        .step-number {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 26px;
+          height: 26px;
+          border: 1px solid var(--gold-line);
+          border-radius: 50%;
+          font-size: 0.6rem;
+          font-weight: 800;
+          letter-spacing: 0.05em;
+          color: var(--gold);
+          flex-shrink: 0;
+        }
+        .step-title {
+          font-family: 'Playfair Display', Georgia, serif;
+          font-size: 1.65rem;
+          font-style: italic;
+          font-weight: 600;
+          color: var(--text);
+          line-height: 1;
+        }
+
+        /* ── Print type cards ───────────────────────────────────────── */
+        .print-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+        .print-card {
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          min-height: 108px;
+          padding: 1.1rem 1.25rem;
+          border: 1px solid var(--border);
+          background: var(--surface);
+          cursor: pointer;
+          transition: border-color 0.18s, background 0.18s, color 0.18s;
+          text-align: left;
+        }
+        .print-card:hover:not(.active) {
+          border-color: var(--border-hi);
+          background: var(--surface2);
+        }
+        .print-card.active {
+          border-color: var(--gold);
+          background: var(--gold-dim);
+        }
+        .print-card-label {
+          font-size: 0.6rem;
+          font-weight: 800;
+          letter-spacing: 0.42em;
+          text-transform: uppercase;
+          color: var(--muted);
+        }
+        .print-card.active .print-card-label { color: var(--gold); }
+        .print-card-price {
+          font-family: 'Playfair Display', Georgia, serif;
+          font-size: 1.45rem;
+          font-style: italic;
+          color: var(--text);
+          margin-top: 1rem;
+        }
+        .print-card.active .print-card-price { color: var(--gold); }
+
+        /* ── Price summary ──────────────────────────────────────────── */
+        .price-box {
+          background: var(--surface);
+          border: 1px solid var(--border);
+          padding: 1.4rem 1.5rem;
+          display: flex;
+          flex-direction: column;
+          gap: 0.85rem;
+        }
+        .price-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          font-size: 0.8rem;
+          color: var(--muted);
+        }
+        .price-row span:last-child { color: var(--text); }
+        .price-total {
+          display: flex;
+          justify-content: space-between;
+          align-items: baseline;
+          padding-top: 1rem;
+          border-top: 1px solid var(--border);
+        }
+        .price-total-label {
+          font-size: 0.6rem;
+          font-weight: 800;
+          letter-spacing: 0.45em;
+          text-transform: uppercase;
+          color: var(--dim);
+        }
+        .price-total-amount {
+          font-family: 'Playfair Display', Georgia, serif;
+          font-size: 2.25rem;
+          font-style: italic;
+          color: var(--gold);
+          letter-spacing: -0.01em;
+        }
+
+        /* ── Mode toggle ────────────────────────────────────────────── */
+        .mode-toggle {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          border: 1px solid var(--border);
+          overflow: hidden;
+        }
+        .mode-btn {
+          padding: 0.8rem;
+          font-size: 0.6rem;
+          font-weight: 800;
+          letter-spacing: 0.38em;
+          text-transform: uppercase;
+          color: var(--muted);
+          background: transparent;
+          border: none;
+          cursor: pointer;
+          transition: background 0.18s, color 0.18s;
+        }
+        .mode-btn:hover { color: var(--text); }
+        .mode-btn.active { background: var(--gold); color: #060608; }
+
+        /* ── Inputs ─────────────────────────────────────────────────── */
+        .field { display: flex; flex-direction: column; gap: 0.5rem; }
+        .field-label {
+          font-size: 0.55rem;
+          font-weight: 800;
+          letter-spacing: 0.45em;
+          text-transform: uppercase;
+          color: var(--dim);
+        }
+        .field-input {
+          width: 100%;
+          background: var(--surface);
+          border: 1px solid var(--border);
+          color: var(--text);
+          padding: 0.9rem 1rem;
+          font-size: 0.85rem;
+          font-family: inherit;
+          outline: none;
+          transition: border-color 0.18s;
+          border-radius: var(--radius);
+        }
+        .field-input::placeholder { color: var(--dim); }
+        .field-input:focus { border-color: var(--gold-line); }
+
+        /* ── Payment options ────────────────────────────────────────── */
+        .pay-option {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1rem;
+          padding: 0.9rem 1.1rem;
+          border: 1px solid var(--border);
+          background: var(--surface);
+          cursor: pointer;
+          transition: border-color 0.18s, background 0.18s;
+          text-align: left;
+        }
+        .pay-option:hover:not(:disabled):not(.active) {
+          border-color: var(--border-hi);
+        }
+        .pay-option.active {
+          border-color: var(--gold);
+          background: var(--gold-dim);
+        }
+        .pay-option:disabled { cursor: not-allowed; opacity: 0.3; }
+        .pay-option-left {
+          display: flex;
+          align-items: center;
+          gap: 0.85rem;
+          color: var(--muted);
+        }
+        .pay-option.active .pay-option-left { color: var(--gold); }
+        .pay-option-name {
+          font-size: 0.82rem;
+          font-weight: 500;
+          color: var(--text);
+        }
+        .pay-option.active .pay-option-name { color: var(--gold); }
+        .pay-badge {
+          font-size: 0.55rem;
+          font-weight: 800;
+          letter-spacing: 0.35em;
+          text-transform: uppercase;
+          color: var(--dim);
+        }
+        .pay-option.active .pay-badge { color: var(--gold); opacity: 0.7; }
+
+        /* ── Status banner ──────────────────────────────────────────── */
+        .status-banner {
+          padding: 1.1rem 1.25rem;
+          border: 1px solid;
+          border-radius: var(--radius);
+        }
+        .status-banner.success { border-color: var(--success-b); background: var(--success); }
+        .status-banner.warning { border-color: var(--warn-b); background: var(--warn); }
+        .status-banner.error   { border-color: var(--err-b); background: var(--err); }
+        .status-inner { display: flex; gap: 0.85rem; }
+        .status-icon-success { color: #6ee7b7; margin-top: 2px; flex-shrink: 0; }
+        .status-icon-other   { color: #fbbf24; margin-top: 2px; flex-shrink: 0; }
+        .status-title {
+          font-size: 0.6rem;
+          font-weight: 800;
+          letter-spacing: 0.45em;
+          text-transform: uppercase;
+          color: rgba(240,240,244,0.85);
+          margin-bottom: 0.4rem;
+        }
+        .status-body { font-size: 0.82rem; line-height: 1.65; color: var(--muted); }
+        .status-order {
+          margin-top: 0.4rem;
+          font-size: 0.55rem;
+          font-weight: 800;
+          letter-spacing: 0.35em;
+          text-transform: uppercase;
+          color: var(--dim);
+        }
+
+        /* ── Warn note ──────────────────────────────────────────────── */
+        .warn-note {
+          border: 1px solid var(--warn-b);
+          background: var(--warn);
+          padding: 0.9rem 1.1rem;
+          font-size: 0.8rem;
+          line-height: 1.65;
+          color: var(--muted);
+          border-radius: var(--radius);
+        }
+
+        /* ── Submit button ──────────────────────────────────────────── */
+        .submit-btn {
+          width: 100%;
+          min-height: 3.75rem;
+          background: var(--gold);
+          color: #060608;
+          border: none;
+          cursor: pointer;
+          font-family: inherit;
+          font-size: 0.68rem;
+          font-weight: 800;
+          letter-spacing: 0.52em;
+          text-transform: uppercase;
+          transition: opacity 0.18s, transform 0.12s;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.75rem;
+          border-radius: var(--radius);
+        }
+        .submit-btn:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+        .submit-btn:active:not(:disabled) { transform: translateY(0); }
+        .submit-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        /* ── Empty / loading states ─────────────────────────────────── */
+        .co-empty {
+          min-height: 55vh;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+          gap: 1.25rem;
+        }
+        .co-empty-icon { color: var(--dim); }
+        .co-empty-title {
+          font-family: 'Playfair Display', Georgia, serif;
+          font-size: 2.4rem;
+          font-style: italic;
+          color: var(--text);
+        }
+        .co-empty-body { font-size: 0.85rem; line-height: 1.7; color: var(--muted); max-width: 30rem; }
+
+        .co-loading {
+          min-height: 55vh;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* ── Google Fonts ───────────────────────────────────────────── */
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;0,9..40,800;1,9..40,400&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600;1,700&display=swap');
+      `}</style>
+
+      <main className="co-page">
+        <div className="co-inner">
+
+          {/* Topbar */}
+          <div className="co-topbar">
+            <Link href="/pages/gallery" className="co-back">
+              <ChevronLeft size={15} strokeWidth={1.6} />
+              Gallery
+            </Link>
+            <span className="co-label">Print Acquisition</span>
           </div>
-        ) : !photo ? (
-          <section className="min-h-[55vh] flex flex-col items-center justify-center text-center space-y-5">
-            <AlertCircle size={34} strokeWidth={1.2} className="text-white/25" />
-            <h1 className="font-serif text-4xl italic">Photo unavailable</h1>
-            <p className="max-w-md text-sm leading-6 text-white/45">
-              The selected work could not be loaded for checkout.
-            </p>
-          </section>
-        ) : (
-          <form onSubmit={handleConfirmOrder} className="grid gap-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(420px,0.72fr)]">
-            <section className="space-y-8">
-              <div className="relative aspect-[16/11] overflow-hidden bg-[#0b0b0b]">
-                {imageUrl && (
-                  <Image
-                    src={imageUrl}
-                    alt={photo.title}
-                    fill
-                    priority
-                    unoptimized
-                    sizes="(max-width: 1023px) 100vw, 58vw"
-                    className="object-contain p-4"
-                  />
-                )}
-              </div>
 
-              <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
-                <div className="space-y-4">
-                  <p className="text-[9px] uppercase tracking-[0.55em] text-white/25 font-black">
-                    {photo.category || "Collection"}
-                  </p>
-                  <h1 className="font-serif text-5xl md:text-7xl italic leading-none tracking-tight">
-                    {photo.title}
-                  </h1>
-                </div>
-                <div className="border border-white/10 px-5 py-4 text-right">
-                  <p className="text-[8px] uppercase tracking-[0.45em] text-white/25 font-black">Status</p>
-                  <p className="mt-2 text-sm text-white/70">{isForSale ? "Available" : "Not for sale"}</p>
-                </div>
-              </div>
+          {/* States */}
+          {loading ? (
+            <div className="co-loading">
+              <Loader2 className="animate-spin" size={28} style={{ color: "var(--dim)" }} />
+            </div>
+          ) : !photo ? (
+            <section className="co-empty">
+              <AlertCircle size={36} strokeWidth={1.2} className="co-empty-icon" />
+              <h1 className="co-empty-title">Photo unavailable</h1>
+              <p className="co-empty-body">The selected work could not be loaded for checkout.</p>
             </section>
+          ) : (
+            <form onSubmit={handleConfirmOrder} className="co-grid">
 
-            <aside className="space-y-8 lg:sticky lg:top-28 lg:self-start">
-              <section className="space-y-5">
-                <div className="flex items-end justify-between gap-6 border-b border-white/10 pb-4">
-                  <div>
-                    <p className="text-[8px] uppercase tracking-[0.55em] text-white/25 font-black">Step 1</p>
-                    <h2 className="mt-2 font-serif text-3xl italic">Print type</h2>
-                  </div>
-                  <span className="text-[8px] uppercase tracking-[0.35em] text-white/25">Choose one</span>
+              {/* ── Left column ── */}
+              <section className="co-left">
+                <div className="co-img-frame">
+                  {imageUrl && <ProtectedImage src={imageUrl} alt={photo.title} />}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  {([
-                    ["canvas", canvasExtra, "Canvas"],
-                    ["frame", frameExtra, "Frame"],
-                  ] as const).map(([type, extra, label]) => (
-                    <button
-                      key={type}
-                      type="button"
-                      aria-pressed={selectedPrintType === type}
-                      onClick={() => setSelectedPrintType(type)}
-                      className={`min-h-28 border p-5 text-left transition-colors ${
-                        selectedPrintType === type
-                          ? "border-white bg-white text-black"
-                          : "border-white/10 bg-white/[0.025] text-white hover:border-white/40"
-                      }`}
-                    >
-                      <span className="block text-[9px] uppercase tracking-[0.4em] font-black">{label}</span>
-                      <span className={`mt-5 block font-serif text-2xl ${selectedPrintType === type ? "text-black" : "text-white"}`}>
-                        + {formatMoney(extra, currency)}
-                      </span>
-                    </button>
-                  ))}
+                <div className="co-meta">
+                  <div>
+                    <p className="co-category">{photo.category || "Collection"}</p>
+                    <h1 className="co-title">{photo.title}</h1>
+                  </div>
+                  <div className="co-status-pill">
+                    <span className="co-status-label">Status</span>
+                    <span className={`co-status-value ${isForSale ? "available" : ""}`}>
+                      {isForSale ? "Available" : "Not for sale"}
+                    </span>
+                  </div>
                 </div>
               </section>
 
-              <section className="border border-white/10 bg-white/[0.025] p-6 space-y-4">
-                <div className="flex justify-between gap-6 text-sm">
-                  <span className="text-white/45">Base photo price</span>
-                  <span>{formatMoney(baseAmount, currency)}</span>
-                </div>
-                <div className="flex justify-between gap-6 text-sm">
-                  <span className="text-white/45">{selectedPrintType === "canvas" ? "Canvas" : "Frame"} option</span>
-                  <span>{formatMoney(printOptionPrice, currency)}</span>
-                </div>
-                <div className="flex justify-between gap-6 border-t border-white/10 pt-5">
-                  <span className="text-[9px] uppercase tracking-[0.45em] text-white/35 font-black">Total</span>
-                  <span className="font-serif text-4xl">{formatMoney(total, currency)}</span>
-                </div>
-              </section>
+              {/* ── Right sidebar ── */}
+              <aside className="co-aside">
 
-              <section className="space-y-5">
-                <div className="flex items-end justify-between gap-6 border-b border-white/10 pb-4">
-                  <div>
-                    <p className="text-[8px] uppercase tracking-[0.55em] text-white/25 font-black">Step 2</p>
-                    <h2 className="mt-2 font-serif text-3xl italic">Customer</h2>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 border border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutMode("guest")}
-                    className={`py-4 text-[9px] uppercase tracking-[0.35em] font-black transition-colors ${
-                      checkoutMode === "guest" ? "bg-white text-black" : "text-white/45 hover:text-white"
-                    }`}
-                  >
-                    Guest
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutMode("account")}
-                    className={`py-4 text-[9px] uppercase tracking-[0.35em] font-black transition-colors ${
-                      checkoutMode === "account" ? "bg-white text-black" : "text-white/45 hover:text-white"
-                    }`}
-                  >
-                    Account
-                  </button>
-                </div>
-
-                {checkoutMode === "account" && (
-                  <div className="border border-amber-300/20 bg-amber-300/[0.04] p-4 text-sm leading-6 text-white/55">
-                    Sign in and account creation can be connected here for saved orders and order history. Guest checkout remains available now.
-                  </div>
-                )}
-
-                <div className="grid gap-4">
-                  <label className="space-y-2">
-                    <span className="text-[8px] uppercase tracking-[0.45em] text-white/30 font-black">Email</span>
-                    <input
-                      required
-                      type="email"
-                      value={customerEmail}
-                      onChange={(event) => setCustomerEmail(event.target.value)}
-                      placeholder="buyer@example.com"
-                      autoComplete="email"
-                      className="w-full border border-white/10 bg-white/[0.025] px-5 py-4 text-sm outline-none transition-colors placeholder:text-white/15 focus:border-white/40"
-                    />
-                  </label>
-                  <label className="space-y-2">
-                    <span className="text-[8px] uppercase tracking-[0.45em] text-white/30 font-black">Phone</span>
-                    <input
-                      required
-                      type="tel"
-                      value={customerPhone}
-                      onChange={(event) => setCustomerPhone(event.target.value)}
-                      placeholder="2547XXXXXXXX"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      className="w-full border border-white/10 bg-white/[0.025] px-5 py-4 text-sm outline-none transition-colors placeholder:text-white/15 focus:border-white/40"
-                    />
-                  </label>
-                </div>
-              </section>
-
-              <section className="space-y-5">
-                <div className="flex items-end justify-between gap-6 border-b border-white/10 pb-4">
-                  <div>
-                    <p className="text-[8px] uppercase tracking-[0.55em] text-white/25 font-black">Step 3</p>
-                    <h2 className="mt-2 font-serif text-3xl italic">Payment</h2>
-                  </div>
-                </div>
-
-                <div className="grid gap-3">
-                  {([
-                    ["daraja", "Daraja / M-Pesa", "Enabled", Smartphone],
-                    ["card", "Card", "Coming soon", CreditCard],
-                    ["paypal", "PayPal", "Coming soon", WalletCards],
-                  ] as const).map(([method, label, availability, Icon]) => {
-                    const enabled = method === "daraja";
-                    return (
+                {/* Step 1 — Print type */}
+                <section className="co-section">
+                  <StepLabel n="01" title="Print type" />
+                  <div className="print-grid">
+                    {([
+                      ["canvas", canvasExtra, "Canvas"],
+                      ["frame", frameExtra, "Frame"],
+                    ] as const).map(([type, extra, label]) => (
                       <button
-                        key={method}
+                        key={type}
                         type="button"
-                        disabled={!enabled}
-                        onClick={() => enabled && setPaymentMethod(method)}
-                        className={`flex items-center justify-between gap-5 border p-4 text-left transition-colors ${
-                          paymentMethod === method
-                            ? "border-white bg-white text-black"
-                            : "border-white/10 bg-white/[0.025] text-white hover:border-white/40 disabled:cursor-not-allowed disabled:opacity-35"
-                        }`}
+                        aria-pressed={selectedPrintType === type}
+                        onClick={() => setSelectedPrintType(type)}
+                        className={`print-card ${selectedPrintType === type ? "active" : ""}`}
                       >
-                        <span className="flex items-center gap-4">
-                          <Icon size={18} strokeWidth={1.4} />
-                          <span className="text-sm font-medium">{label}</span>
-                        </span>
-                        <span className="text-[8px] uppercase tracking-[0.35em] font-black">{availability}</span>
+                        <span className="print-card-label">{label}</span>
+                        <span className="print-card-price">+ {formatMoney(extra, currency)}</span>
                       </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {status && (
-                <section
-                  role="status"
-                  className={`border p-5 ${
-                    status.kind === "success"
-                      ? "border-emerald-300/25 bg-emerald-300/[0.04]"
-                      : status.kind === "warning"
-                        ? "border-amber-300/25 bg-amber-300/[0.04]"
-                        : "border-red-300/25 bg-red-300/[0.04]"
-                  }`}
-                >
-                  <div className="flex gap-4">
-                    {status.kind === "success" ? (
-                      <Check size={18} strokeWidth={1.4} className="mt-0.5 text-emerald-200" />
-                    ) : (
-                      <AlertCircle size={18} strokeWidth={1.4} className="mt-0.5 text-amber-100" />
-                    )}
-                    <div className="space-y-2">
-                      <p className="text-[10px] uppercase tracking-[0.45em] text-white/85 font-black">{status.title}</p>
-                      <p className="text-sm leading-6 text-white/55">{status.body}</p>
-                      {status.orderId && (
-                        <p className="text-[8px] uppercase tracking-[0.35em] text-white/35">Order #{status.orderId}</p>
-                      )}
-                    </div>
+                    ))}
                   </div>
                 </section>
-              )}
 
-              <button
-                type="submit"
-                disabled={!canSubmit || submitting}
-                className="w-full min-h-16 border border-white bg-white text-black transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                <span className="inline-flex items-center justify-center gap-4 text-[10px] uppercase tracking-[0.45em] font-black">
-                  {submitting && <Loader2 size={16} className="animate-spin" />}
+                {/* Price summary */}
+                <div className="price-box">
+                  <div className="price-row">
+                    <span>Base photo price</span>
+                    <span>{formatMoney(baseAmount, currency)}</span>
+                  </div>
+                  <div className="price-row">
+                    <span>{selectedPrintType === "canvas" ? "Canvas" : "Frame"} option</span>
+                    <span>{formatMoney(printOptionPrice, currency)}</span>
+                  </div>
+                  <div className="price-total">
+                    <span className="price-total-label">Total</span>
+                    <span className="price-total-amount">{formatMoney(total, currency)}</span>
+                  </div>
+                </div>
+
+                {/* Step 2 — Customer */}
+                <section className="co-section">
+                  <StepLabel n="02" title="Customer" />
+
+                  <div className="mode-toggle">
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutMode("guest")}
+                      className={`mode-btn ${checkoutMode === "guest" ? "active" : ""}`}
+                    >
+                      Guest
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutMode("account")}
+                      className={`mode-btn ${checkoutMode === "account" ? "active" : ""}`}
+                    >
+                      Account
+                    </button>
+                  </div>
+
+                  {checkoutMode === "account" && (
+                    <p className="warn-note">
+                      Sign-in and account creation can be connected here for saved orders and order history. Guest checkout remains available now.
+                    </p>
+                  )}
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+                    <label className="field">
+                      <span className="field-label">Email</span>
+                      <input
+                        required
+                        type="email"
+                        value={customerEmail}
+                        onChange={(e) => setCustomerEmail(e.target.value)}
+                        placeholder="buyer@example.com"
+                        autoComplete="email"
+                        className="field-input"
+                      />
+                    </label>
+                    <label className="field">
+                      <span className="field-label">Phone</span>
+                      <input
+                        required
+                        type="tel"
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        placeholder="2547XXXXXXXX"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        className="field-input"
+                      />
+                    </label>
+                  </div>
+                </section>
+
+                {/* Step 3 — Payment */}
+                <section className="co-section">
+                  <StepLabel n="03" title="Payment" />
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+                    {([
+                      ["daraja", "Daraja / M-Pesa", "Enabled", Smartphone],
+                      ["card",   "Card",             "Coming soon", CreditCard],
+                      ["paypal", "PayPal",            "Coming soon", WalletCards],
+                    ] as const).map(([method, label, badge, Icon]) => {
+                      const enabled = method === "daraja";
+                      return (
+                        <button
+                          key={method}
+                          type="button"
+                          disabled={!enabled}
+                          onClick={() => enabled && setPaymentMethod(method)}
+                          className={`pay-option ${paymentMethod === method ? "active" : ""}`}
+                        >
+                          <span className="pay-option-left">
+                            <Icon size={17} strokeWidth={1.4} />
+                            <span className="pay-option-name">{label}</span>
+                          </span>
+                          <span className="pay-badge">{badge}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* Status */}
+                {status && (
+                  <section role="status" className={`status-banner ${status.kind}`}>
+                    <div className="status-inner">
+                      {status.kind === "success" ? (
+                        <Check size={17} strokeWidth={1.5} className="status-icon-success" />
+                      ) : (
+                        <AlertCircle size={17} strokeWidth={1.5} className="status-icon-other" />
+                      )}
+                      <div>
+                        <p className="status-title">{status.title}</p>
+                        <p className="status-body">{status.body}</p>
+                        {status.orderId && (
+                          <p className="status-order">Order #{status.orderId}</p>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                )}
+
+                {/* Submit */}
+                <button
+                  type="submit"
+                  disabled={!canSubmit || submitting}
+                  className="submit-btn"
+                >
+                  {submitting && <Loader2 size={15} className="animate-spin" />}
                   Confirm Order
-                </span>
-              </button>
-            </aside>
-          </form>
-        )}
-      </div>
-    </main>
+                </button>
+
+              </aside>
+            </form>
+          )}
+        </div>
+      </main>
+    </>
   );
 };
 
 const CheckoutPage = () => (
   <>
     <Navbar />
-    <Suspense fallback={<div className="min-h-screen bg-[#050505]" />}>
+    <Suspense fallback={<div style={{ minHeight: "100svh", background: "#060608" }} />}>
       <CheckoutContent />
     </Suspense>
   </>
