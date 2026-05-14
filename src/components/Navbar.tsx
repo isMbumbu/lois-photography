@@ -3,43 +3,48 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Search, ShoppingBag, X, User, ChevronDown, ArrowUpRight } from "lucide-react";
-import { useAppDispatch, useAppSelector } from "@/hooks/store";
-import { toggleCart } from "@/lib/features/cartSlice";
+import { useAppSelector } from "@/hooks/store";
 import { motion, AnimatePresence } from "framer-motion";
+
+interface NavPhoto {
+  category?: string;
+}
 
 const Navbar: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [photos, setPhotos] = useState<any[]>([]);
+  const [photos, setPhotos] = useState<NavPhoto[]>([]);
   
-  const dispatch = useAppDispatch();
-  const pathname = usePathname();
+  const router = useRouter();
   const { items } = useAppSelector((state) => state.cart);
 
   const GALLERY_PATH = "/pages/gallery";
 
   useEffect(() => {
-    setIsMounted(true);
+    const mountTimer = window.setTimeout(() => setIsMounted(true), 0);
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
 
     const fetchNavData = async () => {
       try {
         const response = await fetch("https://api.isoi-photography.co.ke/photos");
-        const data = await response.json();
+        const data = await response.json() as NavPhoto[];
         setPhotos(data);
       } catch (e) { console.error("Nav Load Error:", e); }
     };
     fetchNavData();
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      window.clearTimeout(mountTimer);
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
 
   const categories = useMemo(() => {
-    const categoryMap = new Map();
-    photos.forEach((p: any) => {
+    const categoryMap = new Map<string, string>();
+    photos.forEach((p) => {
       if (p.category) {
         const normalized = p.category.toLowerCase().trim();
         const ignore = ["home page"];
@@ -52,6 +57,15 @@ const Navbar: React.FC = () => {
   }, [photos]);
 
   const cartCount = isMounted ? items.length : 0;
+  const handleBagClick = () => {
+    const firstItem = items[0];
+    if (firstItem?.id) {
+      router.push(`/checkout?photo_id=${encodeURIComponent(String(firstItem.id))}`);
+      return;
+    }
+
+    router.push(GALLERY_PATH);
+  };
 
   return (
     <>
@@ -111,7 +125,7 @@ const Navbar: React.FC = () => {
         <div className="flex items-center gap-4 md:gap-8 text-white">
           <div className="flex items-center gap-4 md:gap-6 pr-4 md:pr-6 border-r border-white/10">
             <Search size={18} strokeWidth={1.5} className="cursor-pointer hover:opacity-50 transition-all" />
-            <button onClick={() => dispatch(toggleCart())} className="relative p-1 hover:opacity-50 transition-all">
+            <button onClick={handleBagClick} className="relative p-1 hover:opacity-50 transition-all" aria-label={cartCount > 0 ? "Continue to checkout" : "Open gallery"}>
               <ShoppingBag size={18} strokeWidth={1.5} />
               {cartCount > 0 && (
                 <span className="absolute -top-1 -right-1 bg-white text-black text-[7px] font-black w-4 h-4 rounded-full flex items-center justify-center">

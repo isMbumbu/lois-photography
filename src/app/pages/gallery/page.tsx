@@ -5,12 +5,28 @@ import React, {
   Suspense, memo, useCallback,
 } from "react";
 import Image from "next/image";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import PhotoDetailOverlay from "@/components/PhotoDetailOverlay";
-import { useAppDispatch, useAppSelector } from "@/hooks/store";
-import { addToCart } from "@/lib/features/cartSlice";
+import { getImageUrl } from "@/services/api";
+
+interface GalleryPhoto {
+  id: string | number;
+  url: string;
+  src?: string;
+  image_url?: string;
+  title: string;
+  category: string;
+  description?: string;
+  price?: string | number;
+  amount?: string | number;
+  currency?: string;
+  canvas_price?: string | number;
+  frame_price?: string | number;
+  is_for_sale?: boolean | number;
+  quantity_available?: number;
+}
 
 /* ─── blur placeholder ─────────────────────────── */
 const shimmerBlurData =
@@ -65,15 +81,13 @@ const GalleryContent = () => {
   const searchParams   = useSearchParams();
   const categoryQuery  = searchParams.get("category");
 
-  const [photos, setPhotos]               = useState<any[]>([]);
+  const [photos, setPhotos]               = useState<GalleryPhoto[]>([]);
   const [filter, setFilter]               = useState<string>("");
   const [search, setSearch]               = useState<string>("");
   const [loading, setLoading]             = useState(true);
-  const [selectedPhoto, setSelectedPhoto] = useState<any>(null);
+  const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null);
   const [searchFocused, setSearchFocused] = useState(false);
   const searchRef                         = useRef<HTMLInputElement>(null);
-
-  const dispatch = useAppDispatch();
 
   /* prevent right-click on images */
   useEffect(() => {
@@ -99,10 +113,14 @@ const GalleryContent = () => {
     const fetchGallery = async () => {
       try {
         const res  = await fetch("https://api.isoi-photography.co.ke/photos");
-        const data = await res.json();
+        const data = await res.json() as GalleryPhoto[];
         const valid = data
-          .filter((p: any) => p.category)
-          .map((p: any) => ({ ...p, category: p.category.trim().toLowerCase() }));
+          .filter((p) => p.category)
+          .map((p) => ({
+            ...p,
+            url: p.url || p.src || getImageUrl(p.image_url || ""),
+            category: p.category.trim().toLowerCase(),
+          }));
         setPhotos(valid);
         setFilter(categoryQuery ? categoryQuery.toLowerCase() : valid[0]?.category ?? "");
       } catch (e) {
@@ -288,7 +306,6 @@ const GalleryContent = () => {
                   photo={photo}
                   index={i}
                   onSelect={() => setSelectedPhoto(photo)}
-                  dispatch={dispatch}
                 />
               ))}
             </motion.div>
@@ -663,6 +680,20 @@ const GalleryContent = () => {
 
         /* ─── Card ────────────────────────────── */
         .gal-card { display: flex; flex-direction: column; }
+        @media (min-width: 1024px) {
+          .gal-grid > .gal-card.is-landscape:nth-child(4n+1),
+          .gal-grid > .gal-card.is-landscape:nth-child(4n+4) {
+            grid-column: 1/13;
+            margin-top: 0;
+            margin-bottom: 9rem;
+          }
+          .gal-grid > .gal-card.is-landscape:nth-child(4n+2),
+          .gal-grid > .gal-card.is-landscape:nth-child(4n+3) {
+            grid-column: 2/12;
+            margin-top: 0;
+            margin-bottom: 9rem;
+          }
+        }
 
         /* Image wrapper */
         .gal-card__img-wrap {
@@ -678,8 +709,10 @@ const GalleryContent = () => {
         .gal-grid > *:nth-child(4n+4) .gal-card__img-wrap { aspect-ratio: 3/4; }
         .gal-grid > *:nth-child(4n+2) .gal-card__img-wrap,
         .gal-grid > *:nth-child(4n+3) .gal-card__img-wrap { aspect-ratio: 4/5; }
+        .gal-card.is-landscape .gal-card__img-wrap { aspect-ratio: 16/10 !important; }
         @media (max-width: 1023px) {
           .gal-card__img-wrap { aspect-ratio: 4/5 !important; }
+          .gal-card.is-landscape .gal-card__img-wrap { aspect-ratio: 16/10 !important; }
         }
 
         /* inset border on hover */
@@ -702,6 +735,10 @@ const GalleryContent = () => {
           transition: transform 2.4s cubic-bezier(0.16, 1, 0.3, 1), filter 0.9s ease, opacity 0.6s ease;
           filter: saturate(0.6) brightness(0.88);
           will-change: transform;
+        }
+        .gal-card.is-landscape .gal-card__img {
+          object-fit: contain;
+          padding: clamp(0.5rem, 2vw, 1.35rem);
         }
         .gal-card:hover .gal-card__img {
           transform: scale(1.06);
@@ -925,31 +962,29 @@ const GalleryContent = () => {
 /* ─────────────────────────────────────────────────
    PHOTO CARD
 ───────────────────────────────────────────────── */
-const PhotoCard = memo(({ photo, index, onSelect, dispatch }: any) => {
+interface PhotoCardProps {
+  photo: GalleryPhoto;
+  index: number;
+  onSelect: () => void;
+}
+
+const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
+  const router = useRouter();
   const [isReady, setIsReady] = useState(false);
-  const { items: cartItems }  = useAppSelector((s: any) => s.cart);
-  const isAdded = cartItems.some((item: any) => item.id === String(photo.id));
+  const [isLandscape, setIsLandscape] = useState(false);
 
   const handleAcquire = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
-      if (!isAdded) {
-        dispatch(addToCart({
-          id: String(photo.id),
-          title: photo.title,
-          price: 45000,
-          src: photo.url,
-          category: photo.category,
-        }));
-      }
+      router.push(`/checkout?photo_id=${encodeURIComponent(String(photo.id))}`);
     },
-    [dispatch, isAdded, photo],
+    [photo.id, router],
   );
 
   return (
     <motion.article
       variants={itemVariants}
-      className="gal-card"
+      className={`gal-card ${isLandscape ? "is-landscape" : ""}`}
       aria-label={`Photo: ${photo.title}`}
     >
       <div
@@ -970,7 +1005,10 @@ const PhotoCard = memo(({ photo, index, onSelect, dispatch }: any) => {
           priority={index < 2}
           placeholder="blur"
           blurDataURL={shimmerBlurData}
-          onLoad={() => setIsReady(true)}
+          onLoad={(event) => {
+            setIsReady(true);
+            setIsLandscape(event.currentTarget.naturalWidth > event.currentTarget.naturalHeight);
+          }}
           className={`gal-card__img ${isReady ? "is-ready" : "is-loading"}`}
         />
 
@@ -982,9 +1020,9 @@ const PhotoCard = memo(({ photo, index, onSelect, dispatch }: any) => {
         <div className="gal-card__overlay hidden md:flex" aria-hidden="true">
           <button
             onClick={handleAcquire}
-            className={`gal-btn--overlay ${isAdded ? "is-added" : ""}`}
+            className="gal-btn--overlay"
           >
-            {isAdded ? "In Collection" : "Acquire Print"}
+            Acquire Print
           </button>
         </div>
       </div>
@@ -1002,10 +1040,10 @@ const PhotoCard = memo(({ photo, index, onSelect, dispatch }: any) => {
           <div style={{ display: "flex", alignItems: "center", gap: "0.875rem" }}>
             <button
               onClick={handleAcquire}
-              className={`gal-btn gal-btn--mobile md:hidden ${isAdded ? "is-added" : ""}`}
-              aria-label={isAdded ? "In collection" : `Acquire ${photo.title}`}
+              className="gal-btn gal-btn--mobile md:hidden"
+              aria-label={`Checkout ${photo.title}`}
             >
-              {isAdded ? "Added" : "Acquire"}
+              Acquire
             </button>
             <button
               onClick={onSelect}

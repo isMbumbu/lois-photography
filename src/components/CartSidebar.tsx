@@ -2,20 +2,22 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { X, ShoppingBag, Trash2, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { toggleCart, removeFromCart } from "@/lib/features/cartSlice";
 
 const CartSidebar = () => {
+  const router = useRouter();
   const dispatch = useAppDispatch();
   const { isOpen, items } = useAppSelector((state) => state.cart);
   const [mounted, setMounted] = useState(false);
-  const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL || "";
 
   // Hydration fix
   useEffect(() => {
-    setMounted(true);
+    const mountTimer = window.setTimeout(() => setMounted(true), 0);
+    return () => window.clearTimeout(mountTimer);
   }, []);
 
   // Body scroll lock
@@ -33,6 +35,14 @@ const CartSidebar = () => {
 
   const subtotal =
     items?.reduce((acc, item) => acc + (item.price || 0), 0) || 0;
+
+  const handleSecureAcquisition = () => {
+    const firstItem = items[0];
+    if (!firstItem?.id) return;
+
+    dispatch(toggleCart());
+    router.push(`/checkout?photo_id=${encodeURIComponent(String(firstItem.id))}`);
+  };
 
   if (!mounted) return null;
 
@@ -190,7 +200,7 @@ const CartSidebar = () => {
                       Hand-signed & inspected by the artist.
                     </p>
 
-                    <button className="relative w-full bg-black text-white py-5 flex items-center justify-center gap-4 group overflow-hidden">
+                    <button onClick={handleSecureAcquisition} className="relative w-full bg-black text-white py-5 flex items-center justify-center gap-4 group overflow-hidden">
                       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full group-hover:animate-[shimmer_2s_infinite]" />
                       <span className="relative text-[9px] uppercase tracking-[0.6em] font-bold">
                         Secure Acquisition
