@@ -650,48 +650,33 @@ const GalleryContent = () => {
         }
         .gal-empty__clear:hover { color: rgba(255,255,255,0.7); border-color: rgba(255,255,255,0.4); }
 
-        /* ─── Grid: editorial masonry ─────────── */
+        /* ─── Grid: uniform 2-col ─────────────── */
         .gal-grid {
           max-width: 1320px;
           margin: 0 auto;
           display: grid;
           grid-template-columns: 1fr;
-          row-gap: 4.5rem;
+          gap: 3rem;
         }
         @media (min-width: 640px) {
           .gal-grid {
             grid-template-columns: repeat(2, 1fr);
-            column-gap: 2rem;
-            row-gap: 3.5rem;
+            gap: 2rem;
           }
         }
-        @media (min-width: 1024px) {
+        @media (min-width: 1280px) {
           .gal-grid {
-            grid-template-columns: repeat(12, 1fr);
-            column-gap: 2.5rem;
-            row-gap: 0;
+            gap: 2.5rem;
           }
-          .gal-grid > *:nth-child(4n+1) { grid-column: 1/8;  margin-bottom: 9rem; }
-          .gal-grid > *:nth-child(4n+2) { grid-column: 8/13; margin-top: 9rem; }
-          .gal-grid > *:nth-child(4n+3) { grid-column: 1/6;  margin-bottom: 9rem; }
-          .gal-grid > *:nth-child(4n+4) { grid-column: 6/13; margin-top: -2rem; }
         }
-        @media (min-width: 1280px) { .gal-grid { column-gap: 3.5rem; } }
 
         /* ─── Card ────────────────────────────── */
         .gal-card { display: flex; flex-direction: column; }
-        @media (min-width: 1024px) {
-          .gal-grid > .gal-card.is-landscape:nth-child(4n+1),
-          .gal-grid > .gal-card.is-landscape:nth-child(4n+4) {
-            grid-column: 1/13;
-            margin-top: 0;
-            margin-bottom: 9rem;
-          }
-          .gal-grid > .gal-card.is-landscape:nth-child(4n+2),
-          .gal-grid > .gal-card.is-landscape:nth-child(4n+3) {
-            grid-column: 2/12;
-            margin-top: 0;
-            margin-bottom: 9rem;
+
+        /* landscape cards span both columns */
+        @media (min-width: 640px) {
+          .gal-card.is-landscape {
+            grid-column: 1 / -1;
           }
         }
 
@@ -704,16 +689,9 @@ const GalleryContent = () => {
         }
         @media (pointer: coarse) { .gal-card__img-wrap { cursor: pointer; } }
 
-        /* aspect ratios */
-        .gal-grid > *:nth-child(4n+1) .gal-card__img-wrap,
-        .gal-grid > *:nth-child(4n+4) .gal-card__img-wrap { aspect-ratio: 3/4; }
-        .gal-grid > *:nth-child(4n+2) .gal-card__img-wrap,
-        .gal-grid > *:nth-child(4n+3) .gal-card__img-wrap { aspect-ratio: 4/5; }
-        .gal-card.is-landscape .gal-card__img-wrap { aspect-ratio: 16/10 !important; }
-        @media (max-width: 1023px) {
-          .gal-card__img-wrap { aspect-ratio: 4/5 !important; }
-          .gal-card.is-landscape .gal-card__img-wrap { aspect-ratio: 16/10 !important; }
-        }
+        /* ─── Aspect ratios — uniform ─────────── */
+        .gal-card__img-wrap            { aspect-ratio: 4/5; }
+        .gal-card.is-landscape .gal-card__img-wrap { aspect-ratio: 16/7; }
 
         /* inset border on hover */
         .gal-card__img-wrap::after {
@@ -729,16 +707,12 @@ const GalleryContent = () => {
           box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12);
         }
 
-        /* image */
+        /* image — always cover, no padding */
         .gal-card__img {
           object-fit: cover;
           transition: transform 2.4s cubic-bezier(0.16, 1, 0.3, 1), filter 0.9s ease, opacity 0.6s ease;
           filter: saturate(0.6) brightness(0.88);
           will-change: transform;
-        }
-        .gal-card.is-landscape .gal-card__img {
-          object-fit: contain;
-          padding: clamp(0.5rem, 2vw, 1.35rem);
         }
         .gal-card:hover .gal-card__img {
           transform: scale(1.06);
@@ -999,7 +973,7 @@ const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
           src={photo.url}
           alt={photo.title}
           fill
-          sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 55vw"
+          sizes="(max-width: 639px) 100vw, (max-width: 1279px) 50vw, 660px"
           unoptimized
           loading={index < 2 ? "eager" : "lazy"}
           priority={index < 2}
