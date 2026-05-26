@@ -61,6 +61,20 @@ export const fetchPhotos = async () => {
   return response.json();
 };
 
+export const fetchPhoto = async (id: string | number) => {
+  const headers = getAuthHeaders();
+
+  const response = await fetch(`/api/photos/${encodeURIComponent(String(id))}`, {
+    headers,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch photo: ${response.status} ${response.statusText}`);
+  }
+
+  return response.json();
+};
+
 export const createOrder = async (payload: CreateOrderPayload): Promise<OrderResult> => {
   const response = await fetch("/api/orders", {
     method: "POST",

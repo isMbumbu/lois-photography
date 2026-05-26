@@ -9,7 +9,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import PhotoDetailOverlay from "@/components/PhotoDetailOverlay";
-import { getImageUrl } from "@/services/api";
+import { fetchPhotos, getImageUrl } from "@/services/api";
 
 interface GalleryPhoto {
   id: string | number;
@@ -112,8 +112,7 @@ const GalleryContent = () => {
   useEffect(() => {
     const fetchGallery = async () => {
       try {
-        const res  = await fetch("https://api.isoi-photography.co.ke/photos");
-        const data = await res.json() as GalleryPhoto[];
+        const data = await fetchPhotos() as GalleryPhoto[];
         const valid = data
           .filter((p) => p.category)
           .map((p) => ({

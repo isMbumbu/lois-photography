@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Search, ShoppingBag, X, User, ChevronDown, ArrowUpRight } from "lucide-react";
 import { useAppSelector } from "@/hooks/store";
+import { fetchPhotos } from "@/services/api";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface NavPhoto {
@@ -30,8 +31,7 @@ const Navbar: React.FC = () => {
 
     const fetchNavData = async () => {
       try {
-        const response = await fetch("https://api.isoi-photography.co.ke/photos");
-        const data = await response.json() as NavPhoto[];
+        const data = await fetchPhotos() as NavPhoto[];
         setPhotos(data);
       } catch (e) { console.error("Nav Load Error:", e); }
     };

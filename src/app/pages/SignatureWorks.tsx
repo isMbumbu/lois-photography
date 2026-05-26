@@ -3,9 +3,18 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Image from 'next/image';
 import { Loader2 } from "lucide-react";
+import { fetchPhotos, getImageUrl } from "@/services/api";
+
+interface SignaturePhoto {
+    id: string | number;
+    url?: string;
+    image_url?: string;
+    title: string;
+    category?: string;
+}
 
 const SignatureWorks: React.FC = () => {
-    const [photos, setPhotos] = useState<any[]>([]);
+    const [photos, setPhotos] = useState<SignaturePhoto[]>([]);
     const [loading, setLoading] = useState(true);
     const [isMounted, setIsMounted] = useState(false);
 
@@ -13,9 +22,8 @@ const SignatureWorks: React.FC = () => {
         setIsMounted(true);
         const fetchGallery = async () => {
             try {
-                const response = await fetch("https://api.isoi-photography.co.ke/photos");
-                const data = await response.json();
-                setPhotos(data);
+                const data = await fetchPhotos();
+                setPhotos(Array.isArray(data) ? data as SignaturePhoto[] : []);
             } catch (error) {
                 console.error("Signature Fetch Error:", error);
             } finally {
@@ -78,7 +86,7 @@ const SignatureWorks: React.FC = () => {
                             <div className="relative w-64 h-80 md:w-72 md:h-96 p-4 bg-[#111] border border-white/5 shadow-2xl transition-all duration-1000 group/small">
                                 <ImageShield>
                                     <Image 
-                                        src={signatureItems[1].url} 
+                                        src={signatureItems[1].url || getImageUrl(signatureItems[1].image_url || "")} 
                                         alt={signatureItems[1].title} 
                                         fill 
                                         unoptimized
@@ -120,7 +128,7 @@ const SignatureWorks: React.FC = () => {
                                 <div className="relative w-full h-full overflow-hidden">
                                     <ImageShield>
                                         <Image 
-                                            src={signatureItems[0].url} 
+                                            src={signatureItems[0].url || getImageUrl(signatureItems[0].image_url || "")} 
                                             alt={signatureItems[0].title} 
                                             fill 
                                             unoptimized

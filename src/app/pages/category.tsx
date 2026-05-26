@@ -5,24 +5,38 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Plus, Loader2 } from "lucide-react";
 import Navbar from "@/components/Navbar";
+import { fetchPhotos, getImageUrl } from "@/services/api";
+
+interface CollectionPhoto {
+  url?: string;
+  image_url?: string;
+  category?: string;
+}
+
+interface DynamicCollection {
+  id: string;
+  displayTitle: string;
+  image: string;
+  count: number;
+}
 
 const CollectionsPage = () => {
-  const [photos, setPhotos] = useState<any[]>([]);
+  const [photos, setPhotos] = useState<CollectionPhoto[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchGallery = async () => {
       try {
-        const response = await fetch("https://api.isoi-photography.co.ke/photos");
-        const data = await response.json();
+        const data = await fetchPhotos();
         
         // DEBUG: See the exact raw categories from the API
-        const allRawCategories = data.map((p: any) => p.category);
+        const photosData = Array.isArray(data) ? data as CollectionPhoto[] : [];
+        const allRawCategories = photosData.map((p) => p.category);
         console.log("--- DEBUG: RAW API DATA ---");
-        console.log("Total photos fetched:", data.length);
+        console.log("Total photos fetched:", photosData.length);
         console.log("Unique raw categories:", Array.from(new Set(allRawCategories)));
         
-        setPhotos(data);
+        setPhotos(photosData);
       } catch (error) {
         console.error("Collections Sync Error:", error);
       } finally {
@@ -33,7 +47,7 @@ const CollectionsPage = () => {
   }, []);
 
   const dynamicCollections = useMemo(() => {
-    const categoryMap = new Map();
+    const categoryMap = new Map<string, DynamicCollection>();
     const ignoredCategories: string[] = [];
 
     const normalizeCategory = (value: string) =>
@@ -61,12 +75,15 @@ const CollectionsPage = () => {
         categoryMap.set(normalized, {
           id: normalized,
           displayTitle: raw,
-          image: p.image_url || p.url || "",
+          image: p.url || getImageUrl(p.image_url || ""),
           count: 0,
         });
       }
 
-      categoryMap.get(normalized).count += 1;
+      const current = categoryMap.get(normalized);
+      if (current) {
+        current.count += 1;
+      }
     });
 
   const result = Array.from(categoryMap.values());

@@ -10,6 +10,8 @@ import {
   Lock,
   ScanEye,
   CloudOff,
+  Ruler,
+  CreditCard,
 } from "lucide-react";
 
 interface PhotoDetailOverlayProps {
@@ -79,12 +81,6 @@ const PhotoDetailOverlay = ({
 
   return (
     <div className="fixed inset-0 z-[200] overflow-hidden bg-black text-white select-none">
-      {/* Ambient Background */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-white/[0.03] blur-3xl" />
-        <div className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-white/[0.03] blur-3xl" />
-      </div>
-
       {/* Top Bar */}
       <nav className="absolute top-0 left-0 z-50 flex w-full items-center justify-between p-5 md:p-8">
         <div className="flex items-center gap-3">
@@ -189,29 +185,10 @@ const PhotoDetailOverlay = ({
                 </span>
               </div>
 
-              {/* TITLE AREA */}
-              <div className="relative overflow-hidden">
-                <h1 className="pr-16 font-serif text-4xl font-extralight italic leading-[0.95] tracking-tight text-white md:text-5xl lg:text-6xl">
+              <div className="relative">
+                <h1 className="font-serif text-4xl font-extralight italic leading-[0.95] tracking-tight text-white md:text-5xl lg:text-6xl">
                   {photo.title}
                 </h1>
-
-                {/* RIGHT FADE + MOTION HINT */}
-                <div className="pointer-events-none absolute right-0 top-0 flex h-full items-center">
-                  {/* Gradient Fade */}
-                  <div className="absolute right-0 top-0 h-full w-20 bg-gradient-to-l from-[#040404] via-[#040404]/80 to-transparent" />
-
-                  {/* Animated Indicator */}
-                  <div className="relative z-10 flex items-center gap-2 pr-2">
-                    <span className="hidden text-[8px] uppercase tracking-[0.3em] text-white/20 md:block">
-                      Scroll
-                    </span>
-
-                    <ArrowRight
-                      size={15}
-                      className="animate-scrollHint text-white/30"
-                    />
-                  </div>
-                </div>
               </div>
             </header>
 
@@ -252,13 +229,31 @@ const PhotoDetailOverlay = ({
                 </div>
               </div>
 
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { step: "01", label: "Pick size", Icon: Ruler },
+                  { step: "02", label: "Choose finish", Icon: ScanEye },
+                  { step: "03", label: "Pay securely", Icon: CreditCard },
+                ].map(({ step, label, Icon }) => (
+                  <div key={step} className="border border-white/10 bg-white/[0.025] p-3">
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="font-mono text-[9px] text-white/30">{step}</span>
+                      <Icon size={13} strokeWidth={1.4} className="text-white/30" />
+                    </div>
+                    <p className="text-[8px] font-black uppercase tracking-[0.28em] text-white/55">
+                      {label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
               {/* CTA */}
               <button
                 type="button"
                 onClick={handleCheckout}
                 className="group relative flex w-full items-center justify-center gap-4 overflow-hidden border border-white bg-white py-7 text-[10px] font-black uppercase tracking-[0.5em] text-black transition-all duration-500 hover:bg-transparent hover:text-white"
               >
-                <span>Secure Checkout</span>
+                <span>Continue to Checkout</span>
 
                 <ArrowRight
                   size={16}

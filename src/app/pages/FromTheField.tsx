@@ -7,6 +7,22 @@ import { ChevronLeft, Plus, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
 import { setPhotos } from "@/lib/store";
+import { fetchPhotos, getImageUrl } from "@/services/api";
+
+interface ApiPhoto {
+  id: string | number;
+  url?: string;
+  image_url?: string;
+  title?: string;
+  category?: string;
+}
+
+interface Collection {
+  id: string;
+  title: string;
+  image: string;
+  count: number;
+}
 
 const FromTheField: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -19,13 +35,12 @@ const FromTheField: React.FC = () => {
 
   const loadPhotos = useCallback(async () => {
     try {
-      const response = await fetch("https://api.isoi-photography.co.ke/photos");
-      const data = await response.json();
+      const data = await fetchPhotos();
       
       if (Array.isArray(data)) {
-        const normalized = data.map((photo: any) => ({
+        const normalized = (data as ApiPhoto[]).map((photo) => ({
           id: String(photo.id),
-          src: photo.url || photo.image_url || "",
+          src: photo.url || getImageUrl(photo.image_url || ""),
           title: photo.title || "Untitled",
           category: (photo.category || "Uncategorized").toLowerCase().trim(),
         }));
@@ -45,7 +60,7 @@ const FromTheField: React.FC = () => {
 
   const collections = useMemo(() => {
     if (reduxPhotos.length === 0) return [];
-    const categoryMap = new Map();
+    const categoryMap = new Map<string, Collection>();
     
     const excludedCategories = ["uncategorized", "home page"];
 
@@ -56,7 +71,9 @@ const FromTheField: React.FC = () => {
           categoryMap.set(cat, { id: cat, title: cat, image: p.src, count: 1 });
         } else {
           const current = categoryMap.get(cat);
-          categoryMap.set(cat, { ...current, count: current.count + 1 });
+          if (current) {
+            categoryMap.set(cat, { ...current, count: current.count + 1 });
+          }
         }
       }
     });
@@ -160,7 +177,7 @@ const FromTheField: React.FC = () => {
 };
 
 /* Internal Component to manage individual image loading transitions */
-const CollectionItem = ({ col, index }: { col: any, index: number }) => {
+const CollectionItem = ({ col, index }: { col: Collection, index: number }) => {
   const [isLoaded, setIsLoaded] = useState(false);
 
   return (

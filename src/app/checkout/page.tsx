@@ -14,11 +14,19 @@ import {
   WalletCards,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
-import { ApiRequestError, createOrder, fetchPhotos, getImageUrl } from "@/services/api";
+import { ApiRequestError, createOrder, fetchPhoto, fetchPhotos, getImageUrl } from "@/services/api";
 
-type PrintType = "canvas" | "frame";
+type FinishType = "canvas" | "frame";
 type CheckoutMode = "guest" | "account";
 type PaymentMethod = "daraja" | "card" | "paypal";
+
+interface PhotoSize {
+  key: string;
+  label: string;
+  description?: string;
+  price?: string | number | null;
+  recommended?: boolean;
+}
 
 interface CheckoutPhoto {
   id: string | number;
@@ -33,6 +41,7 @@ interface CheckoutPhoto {
   currency?: string;
   canvas_price?: string | number;
   frame_price?: string | number;
+  sizes?: PhotoSize[];
   is_for_sale?: boolean | number;
   quantity_available?: number;
 }
@@ -44,9 +53,18 @@ interface CheckoutStatus {
   orderId?: string;
 }
 
-const parseMoney = (value: string | number | undefined) => {
+const parseMoney = (value: string | number | null | undefined) => {
   const amount = Number(value);
   return Number.isFinite(amount) && amount > 0 ? amount : 0;
+};
+
+const hasSizePrice = (size: PhotoSize) => (
+  size.price !== null && size.price !== undefined && Number.isFinite(Number(size.price))
+);
+
+const getDefaultSize = (sizes: PhotoSize[] | undefined) => {
+  const pricedSizes = (sizes || []).filter(hasSizePrice);
+  return pricedSizes.find((size) => size.recommended) || pricedSizes[0] || null;
 };
 
 const formatMoney = (amount: number, currency: string) => (
@@ -59,6 +77,19 @@ const formatMoney = (amount: number, currency: string) => (
 const getPhotoUrl = (photo: CheckoutPhoto) => (
   photo.url || photo.src || getImageUrl(photo.image_url || "")
 );
+
+const normalizePhotoResponse = (payload: unknown): CheckoutPhoto | null => {
+  if (!payload || typeof payload !== "object") return null;
+
+  const record = payload as Record<string, unknown>;
+  const nested = record.photo || record.data;
+
+  if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+    return nested as CheckoutPhoto;
+  }
+
+  return record as unknown as CheckoutPhoto;
+};
 
 /* ─── Image Protection Overlay ────────────────────────────────────────────── */
 const ProtectedImage = ({
@@ -105,7 +136,8 @@ const CheckoutContent = () => {
 
   const [photo, setPhoto] = useState<CheckoutPhoto | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedPrintType, setSelectedPrintType] = useState<PrintType>("canvas");
+  const [selectedSize, setSelectedSize] = useState<PhotoSize | null>(null);
+  const [selectedFinish, setSelectedFinish] = useState<FinishType>("canvas");
   const [checkoutMode, setCheckoutMode] = useState<CheckoutMode>("guest");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("daraja");
   const [customerEmail, setCustomerEmail] = useState("");
@@ -116,9 +148,27 @@ const CheckoutContent = () => {
   useEffect(() => {
     const loadPhoto = async () => {
       try {
-        const photos = await fetchPhotos() as CheckoutPhoto[];
-        const selected = photos.find((item) => String(item.id) === String(photoId));
+        if (!photoId) {
+          setPhoto(null);
+          setSelectedSize(null);
+          return;
+        }
+
+        let selected: CheckoutPhoto | null = null;
+
+        try {
+          selected = normalizePhotoResponse(await fetchPhoto(photoId));
+        } catch (singlePhotoError) {
+          console.warn("Single photo fetch failed, falling back to gallery list:", singlePhotoError);
+        }
+
+        if (!selected) {
+          const photos = await fetchPhotos() as CheckoutPhoto[];
+          selected = photos.find((item) => String(item.id) === String(photoId)) || null;
+        }
+
         setPhoto(selected || null);
+        setSelectedSize(getDefaultSize(selected?.sizes));
       } catch (error) {
         console.error("Checkout photo fetch error:", error);
       } finally {
@@ -130,14 +180,21 @@ const CheckoutContent = () => {
 
   const currency = photo?.currency || "KES";
   const baseAmount = parseMoney(photo?.price ?? photo?.amount);
+  const sizes = useMemo(() => photo?.sizes || [], [photo?.sizes]);
+  const hasSizes = sizes.length > 0;
+  const selectedSizePrice = hasSizePrice(selectedSize || {} as PhotoSize)
+    ? Number(selectedSize?.price || 0)
+    : 0;
   const canvasExtra = parseMoney(photo?.canvas_price);
   const frameExtra = parseMoney(photo?.frame_price);
-  const printOptionPrice = selectedPrintType === "canvas" ? canvasExtra : frameExtra;
-  const total = baseAmount + printOptionPrice;
+  const finishPrice = selectedFinish === "canvas" ? canvasExtra : frameExtra;
+  const total = baseAmount + selectedSizePrice + finishPrice;
   const imageUrl = useMemo(() => photo ? getPhotoUrl(photo) : "", [photo]);
   const isForSale = photo ? photo.is_for_sale !== false && photo.is_for_sale !== 0 : false;
+  const hasCheckoutSize = !hasSizes || Boolean(selectedSize && hasSizePrice(selectedSize));
   const canSubmit = Boolean(
     photo && isForSale && total > 0 &&
+    hasCheckoutSize &&
     customerEmail.trim() && customerPhone.trim() &&
     paymentMethod === "daraja"
   );
@@ -395,7 +452,66 @@ const CheckoutContent = () => {
           line-height: 1;
         }
 
-        /* ── Print type cards ───────────────────────────────────────── */
+        /* ── Size cards ─────────────────────────────────────────────── */
+        .size-grid { display: grid; gap: 0.75rem; }
+        .size-card {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 0.7rem 1rem;
+          padding: 1rem 1.1rem;
+          border: 1px solid var(--border);
+          background: var(--surface);
+          cursor: pointer;
+          text-align: left;
+          transition: border-color 0.18s, background 0.18s, opacity 0.18s;
+        }
+        .size-card:hover:not(:disabled):not(.active) {
+          border-color: var(--border-hi);
+          background: var(--surface2);
+        }
+        .size-card.active {
+          border-color: var(--gold);
+          background: var(--gold-dim);
+        }
+        .size-card:disabled {
+          cursor: not-allowed;
+          opacity: 0.4;
+        }
+        .size-card-main { display: flex; flex-direction: column; gap: 0.45rem; }
+        .size-card-title {
+          display: flex;
+          align-items: center;
+          gap: 0.65rem;
+          flex-wrap: wrap;
+          font-size: 0.88rem;
+          font-weight: 700;
+          color: var(--text);
+        }
+        .size-card.active .size-card-title { color: var(--gold); }
+        .size-card-desc {
+          font-size: 0.76rem;
+          line-height: 1.5;
+          color: var(--muted);
+        }
+        .size-card-price {
+          font-family: 'Playfair Display', Georgia, serif;
+          font-size: 1.15rem;
+          font-style: italic;
+          color: var(--text);
+          white-space: nowrap;
+        }
+        .size-card.active .size-card-price { color: var(--gold); }
+        .size-badge {
+          border: 1px solid var(--gold-line);
+          color: var(--gold);
+          padding: 0.15rem 0.35rem;
+          font-size: 0.5rem;
+          font-weight: 800;
+          letter-spacing: 0.25em;
+          text-transform: uppercase;
+        }
+
+        /* ── Print finish cards ─────────────────────────────────────── */
         .print-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 
         .print-card {
@@ -707,9 +823,50 @@ const CheckoutContent = () => {
               {/* ── Right sidebar ── */}
               <aside className="co-aside">
 
-                {/* Step 1 — Print type */}
+                {/* Step 1 — Size */}
                 <section className="co-section">
-                  <StepLabel n="01" title="Print type" />
+                  <StepLabel n="01" title="Size" />
+                  {hasSizes ? (
+                    <div className="size-grid">
+                      {sizes.map((size) => {
+                        const priced = hasSizePrice(size);
+                        const active = selectedSize?.key === size.key;
+
+                        return (
+                          <button
+                            key={size.key}
+                            type="button"
+                            disabled={!priced}
+                            aria-pressed={active}
+                            onClick={() => priced && setSelectedSize(size)}
+                            className={`size-card ${active ? "active" : ""}`}
+                          >
+                            <span className="size-card-main">
+                              <span className="size-card-title">
+                                {size.label}
+                                {size.recommended && <span className="size-badge">Recommended</span>}
+                              </span>
+                              {size.description && (
+                                <span className="size-card-desc">{size.description}</span>
+                              )}
+                            </span>
+                            <span className="size-card-price">
+                              {priced ? formatMoney(Number(size.price || 0), currency) : "Price on request"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="warn-note">
+                      No size options are listed for this work yet. Checkout will use the base photo price plus the selected finish.
+                    </p>
+                  )}
+                </section>
+
+                {/* Step 2 — Print finish */}
+                <section className="co-section">
+                  <StepLabel n="02" title="Finish" />
                   <div className="print-grid">
                     {([
                       ["canvas", canvasExtra, "Canvas"],
@@ -718,9 +875,9 @@ const CheckoutContent = () => {
                       <button
                         key={type}
                         type="button"
-                        aria-pressed={selectedPrintType === type}
-                        onClick={() => setSelectedPrintType(type)}
-                        className={`print-card ${selectedPrintType === type ? "active" : ""}`}
+                        aria-pressed={selectedFinish === type}
+                        onClick={() => setSelectedFinish(type)}
+                        className={`print-card ${selectedFinish === type ? "active" : ""}`}
                       >
                         <span className="print-card-label">{label}</span>
                         <span className="print-card-price">+ {formatMoney(extra, currency)}</span>
@@ -735,9 +892,15 @@ const CheckoutContent = () => {
                     <span>Base photo price</span>
                     <span>{formatMoney(baseAmount, currency)}</span>
                   </div>
+                  {hasSizes && (
+                    <div className="price-row">
+                      <span>{selectedSize ? `${selectedSize.label} size` : "Size"}</span>
+                      <span>{selectedSize ? formatMoney(selectedSizePrice, currency) : "Select a size"}</span>
+                    </div>
+                  )}
                   <div className="price-row">
-                    <span>{selectedPrintType === "canvas" ? "Canvas" : "Frame"} option</span>
-                    <span>{formatMoney(printOptionPrice, currency)}</span>
+                    <span>{selectedFinish === "canvas" ? "Canvas" : "Frame"} finish</span>
+                    <span>{formatMoney(finishPrice, currency)}</span>
                   </div>
                   <div className="price-total">
                     <span className="price-total-label">Total</span>
@@ -745,9 +908,9 @@ const CheckoutContent = () => {
                   </div>
                 </div>
 
-                {/* Step 2 — Customer */}
+                {/* Step 3 — Customer */}
                 <section className="co-section">
-                  <StepLabel n="02" title="Customer" />
+                  <StepLabel n="03" title="Customer" />
 
                   <div className="mode-toggle">
                     <button
@@ -801,9 +964,9 @@ const CheckoutContent = () => {
                   </div>
                 </section>
 
-                {/* Step 3 — Payment */}
+                {/* Step 4 — Payment */}
                 <section className="co-section">
-                  <StepLabel n="03" title="Payment" />
+                  <StepLabel n="04" title="Payment" />
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
                     {([

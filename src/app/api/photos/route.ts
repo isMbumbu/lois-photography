@@ -1,20 +1,30 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://api.isoi-photography.co.ke";
+    const authorization = request.headers.get('authorization');
 
-    const response = await fetch(`${API_BASE}/photos`, {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
 
-    if (!response.ok) {
-      throw new Error(`API responded with status: ${response.status}`);
+    if (authorization) {
+      headers.Authorization = authorization;
     }
 
-    const data = await response.json();
+    const response = await fetch(`${API_BASE}/photos`, {
+      headers,
+    });
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      return NextResponse.json(
+        data || { error: `API responded with status: ${response.status}` },
+        { status: response.status }
+      );
+    }
 
     return NextResponse.json(data);
   } catch (error) {
