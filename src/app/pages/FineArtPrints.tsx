@@ -6,13 +6,8 @@ import { getImageUrl, fetchPhotos } from "@/services/api";
 import { motion, AnimatePresence } from "framer-motion";
 
 const FineArtPrints: React.FC = () => {
-  const defaultImages = [
-    "iso-0385-1776791695.jpg",
-    "0r6a4960-1776787210.jpg",
-    "iso-0070-1776790914.jpg",
-  ];
   const [currentImage, setCurrentImage] = useState(0);
-  const [images, setImages] = useState<string[]>(defaultImages);
+  const [images, setImages] = useState<string[]>([]);
 
   const pickRandomImages = (items: string[], count: number) => {
     const shuffled = [...items];
@@ -29,12 +24,14 @@ const FineArtPrints: React.FC = () => {
       try {
         const data = await fetchPhotos();
         if (!active || !Array.isArray(data) || data.length === 0) return;
+
         const imageUrls = data
           .filter((photo: any) => {
             const filename = (photo.image_url || photo.url || "").toString().toLowerCase();
             return !filename.includes("journey");
           })
-          .map((photo: any) => photo.image_url || photo.url || "");
+          .map((photo: any) => photo.image_url || photo.url || "")
+          .filter(Boolean);
 
         if (imageUrls.length > 0) {
           setImages(pickRandomImages(imageUrls, 5));
@@ -49,11 +46,14 @@ const FineArtPrints: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (images.length === 0) return;
     const interval = setInterval(() => {
       setCurrentImage((prev) => (prev + 1) % images.length);
     }, 8000);
     return () => clearInterval(interval);
   }, [images.length]);
+
+  if (images.length === 0) return null;
 
   return (
     <section className="fap-section">
@@ -62,7 +62,6 @@ const FineArtPrints: React.FC = () => {
 
         <div className="fap-matte">
           <div className="fap-img-area">
-            {/* popLayout prevents the container from jumping during transition */}
             <AnimatePresence mode="popLayout">
               <motion.div
                 key={images[currentImage]}
@@ -161,7 +160,6 @@ const FineArtPrints: React.FC = () => {
           background: #000;
         }
 
-        /* Essential for Framer Motion + Next Image Fill */
         :global(.fap-motion-container) {
           position: absolute;
           inset: 0;
@@ -169,7 +167,6 @@ const FineArtPrints: React.FC = () => {
           height: 100%;
         }
 
-        /* This fixes the stretching */
         :global(.fap-img) {
           object-fit: cover !important;
           object-position: center;
