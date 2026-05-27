@@ -1,15 +1,13 @@
 "use client";
 
-import React, { useEffect, useCallback, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   X,
   ArrowRight,
   ShieldCheck,
-  Lock,
   ScanEye,
-  CloudOff,
   Ruler,
   CreditCard,
 } from "lucide-react";
@@ -38,7 +36,6 @@ const PhotoDetailOverlay = ({
 
   const currency = photo.currency || "KES";
 
-  // FIXED PRICE FORMATTER
   const formattedPrice = useMemo(() => {
     const amount = Number(photo.price ?? photo.amount);
 
@@ -51,27 +48,22 @@ const PhotoDetailOverlay = ({
       : "Price unavailable";
   }, [photo.price, photo.amount, currency]);
 
-  const preventAction = useCallback((event: Event) => {
-    event.preventDefault();
-  }, []);
-
   useEffect(() => {
     document.body.style.overflow = "hidden";
 
-    const blockedEvents = ["contextmenu", "copy", "dragstart"];
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
 
-    blockedEvents.forEach((eventName) => {
-      document.addEventListener(eventName, preventAction);
-    });
+    window.addEventListener("keydown", handleEscape);
 
     return () => {
       document.body.style.overflow = "";
-
-      blockedEvents.forEach((eventName) => {
-        document.removeEventListener(eventName, preventAction);
-      });
+      window.removeEventListener("keydown", handleEscape);
     };
-  }, [preventAction]);
+  }, [onClose]);
 
   const handleCheckout = () => {
     router.push(
@@ -80,65 +72,44 @@ const PhotoDetailOverlay = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[200] overflow-hidden bg-black text-white select-none">
-      {/* Top Bar */}
-      <nav className="absolute top-0 left-0 z-50 flex w-full items-center justify-between p-5 md:p-8">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 backdrop-blur-xl">
-            <Lock size={12} className="text-white/50" />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="photo-title"
+      className="fixed inset-0 z-[200] overflow-hidden bg-black text-white"
+    >
+      {/* BACKDROP */}
+      <div
+        className="absolute inset-0 bg-black/80 backdrop-blur-2xl"
+        onClick={onClose}
+      />
 
-            <span className="text-[9px] font-semibold uppercase tracking-[0.35em] text-white/60">
-              Protected Preview
-            </span>
-          </div>
+      {/* MAIN */}
+      <div className="relative z-10 flex h-full w-full flex-col lg:flex-row">
+        {/* LEFT PANEL */}
+        <section className="relative flex h-[48vh] w-full items-center justify-center overflow-hidden border-b border-white/10 bg-[#050505] p-6 lg:h-full lg:w-[60%] lg:border-b-0 lg:border-r lg:p-16">
+          {/* Ambient Glow */}
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.05),transparent_70%)]" />
 
-          <div className="hidden items-center gap-2 text-white/25 md:flex">
-            <CloudOff size={12} />
-
-            <span className="text-[9px] uppercase tracking-[0.3em]">
-              Downloads Disabled
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="group flex items-center gap-4 transition-all duration-300 hover:text-white"
-        >
-          <span className="translate-x-3 text-[9px] uppercase tracking-[0.4em] text-white/40 opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100">
-            Close
-          </span>
-
-          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.02] transition-all duration-300 group-hover:border-white/40">
-            <X
-              size={18}
-              className="transition-transform duration-500 group-hover:rotate-90"
-            />
-          </div>
-        </button>
-      </nav>
-
-      <div className="flex h-full w-full flex-col lg:flex-row">
-        {/* LEFT SIDE */}
-        <section className="relative flex h-[45vh] w-full items-center justify-center overflow-hidden border-b border-white/5 bg-[#070707] p-6 lg:h-full lg:w-[60%] lg:border-b-0 lg:border-r lg:p-20">
-          {/* Watermark Grid */}
+          {/* Watermark */}
           <div className="pointer-events-none absolute inset-0 opacity-[0.025]">
-            <div className="flex h-full w-full flex-wrap content-center justify-center gap-16 p-10">
-              {Array.from({ length: 10 }).map((_, index) => (
+            <div className="flex h-full w-full flex-wrap content-center justify-center gap-24 p-10">
+              {Array.from({ length: 8 }).map((_, index) => (
                 <span
                   key={index}
-                  className="-rotate-45 whitespace-nowrap text-[10px] font-bold uppercase tracking-[1em]"
+                  className="-rotate-45 whitespace-nowrap text-[10px] font-semibold uppercase tracking-[1em] text-white"
                 >
-                  Authentic Archive
+                  ISOI LUSEKA
                 </span>
               ))}
             </div>
           </div>
 
-          {/* Image Container */}
+          {/* Image */}
           <div className="relative h-full w-full max-w-6xl">
-            <div className="absolute inset-0 z-[1] pointer-events-none bg-black/10" aria-hidden="true" />
+            {!isLoaded && (
+              <div className="absolute inset-0 animate-pulse rounded-[2rem] bg-white/[0.04]" />
+            )}
 
             {photo.url?.trim() ? (
               <Image
@@ -149,104 +120,150 @@ const PhotoDetailOverlay = ({
                 unoptimized
                 draggable={false}
                 onLoad={() => setIsLoaded(true)}
-                className={`relative z-[2] object-contain transition-all duration-1000 ease-out
+                className={`object-contain transition-all duration-[1400ms] ease-[cubic-bezier(0.16,1,0.3,1)]
                   ${
                     isLoaded
                       ? "scale-100 opacity-100 blur-0"
-                      : "scale-105 opacity-0 blur-2xl"
+                      : "scale-[1.04] opacity-0 blur-2xl"
                   }
                 `}
               />
             ) : (
-              <div className="h-full w-full bg-[#0c0c0c]" aria-hidden="true" />
+              <div className="h-full w-full rounded-[2rem] bg-[#0d0d0d]" />
             )}
 
-            {/* Protection Layer */}
-            <div className="absolute inset-0 z-20 cursor-crosshair" />
-
             {/* Reflection */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.02] to-transparent" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.03] to-transparent" />
           </div>
 
-          {/* Bottom Left Label */}
+          {/* Bottom Label */}
           <div className="absolute bottom-8 left-8 hidden items-center gap-4 lg:flex">
-            <div className="h-px w-8 bg-white/20" />
+            <div className="h-px w-10 bg-white/15" />
 
-            <span className="text-[8px] uppercase tracking-[0.5em] text-white/25">
-              Fine Art Digital Proof
+            <span className="text-[9px] uppercase tracking-[0.45em] text-white/30">
+              Limited Preview Edition
             </span>
           </div>
         </section>
 
-        {/* RIGHT SIDE */}
-        <section className="no-scrollbar relative flex h-full w-full flex-col overflow-y-auto bg-[#040404] px-8 py-10 md:px-14 lg:w-[40%] lg:px-16 lg:py-16">
-          <div className="animate-fadeInUp space-y-12">
-            {/* Header */}
-            <header className="space-y-5">
+        {/* RIGHT PANEL */}
+        <section className="no-scrollbar relative flex h-full w-full flex-col overflow-y-auto bg-[#030303]/95 px-7 py-8 md:px-12 md:py-12 lg:w-[40%] lg:px-16 lg:py-14">
+          {/* TOP BAR */}
+          <div className="mb-12 flex items-center justify-between">
+            <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 backdrop-blur-2xl">
+              <ShieldCheck size={13} className="text-white/35" />
+
+              <span className="text-[9px] font-medium uppercase tracking-[0.38em] text-white/45">
+                Verified Artwork
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close overlay"
+              className="group flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] backdrop-blur-2xl transition-all duration-300 hover:border-white/20 hover:bg-white/[0.06]"
+            >
+              <X
+                size={18}
+                className="transition-transform duration-500 group-hover:rotate-90"
+              />
+            </button>
+          </div>
+
+          {/* CONTENT */}
+          <div className="animate-fadeInUp flex-1 space-y-14">
+            {/* HEADER */}
+            <header className="space-y-6">
               <div className="flex items-center gap-3">
                 <ScanEye size={13} className="text-white/20" />
 
-                <span className="text-[8px] font-black uppercase tracking-[0.45em] text-white/30">
-                  {photo.category || "General Collection"}
+                <span className="text-[9px] font-bold uppercase tracking-[0.45em] text-white/35">
+                  {photo.category || "Fine Art Collection"}
                 </span>
               </div>
 
-              <div className="relative">
-                <h1 className="font-serif text-4xl font-extralight italic leading-[0.95] tracking-tight text-white md:text-5xl lg:text-6xl">
-                  {photo.title}
-                </h1>
-              </div>
+              <h1
+                id="photo-title"
+                className="max-w-xl font-serif text-4xl font-extralight leading-[0.92] tracking-tight text-white md:text-5xl lg:text-6xl"
+              >
+                {photo.title}
+              </h1>
             </header>
 
-            {/* Description */}
+            {/* DESCRIPTION */}
             {photo.description && (
-              <div className="space-y-5 border-t border-white/5 pt-6">
-                <p className="text-[8px] font-bold uppercase tracking-[0.5em] text-white/20">
+              <div className="space-y-6 border-t border-white/10 pt-8">
+                <p className="text-[9px] font-bold uppercase tracking-[0.45em] text-white/25">
                   Curator&apos;s Note
                 </p>
 
-                <p className="font-serif text-lg font-extralight italic leading-relaxed text-white/70 md:text-xl">
+                <p className="max-w-2xl font-serif text-lg font-light italic leading-relaxed text-white/68 md:text-[1.45rem]">
                   “{photo.description.trim()}”
                 </p>
               </div>
             )}
 
-            {/* Price */}
-            <div className="space-y-8 pt-4">
+            {/* PRICE */}
+            <div className="space-y-10">
               <div className="flex items-end justify-between border-b border-white/10 pb-8">
                 <div className="space-y-3">
-                  <span className="text-[8px] font-bold uppercase tracking-[0.5em] text-white/40">
+                  <span className="text-[9px] font-bold uppercase tracking-[0.45em] text-white/35">
                     Acquisition Value
                   </span>
 
-                  <p className="font-serif text-4xl font-light tracking-tight">
+                  <p className="font-serif text-5xl font-light tracking-tight">
                     {formattedPrice}
                   </p>
                 </div>
 
                 <div className="hidden text-right sm:block">
-                  <p className="text-[8px] uppercase tracking-[0.3em] text-white/25">
-                    Serial No.
+                  <p className="text-[9px] uppercase tracking-[0.35em] text-white/20">
+                    Edition No.
                   </p>
 
-                  <p className="font-mono text-[11px] text-white/60">
+                  <p className="font-mono text-xs text-white/55">
                     #{String(photo.id).padStart(6, "0")}
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              {/* STEPS */}
+              <div className="grid grid-cols-3 gap-3">
                 {[
-                  { step: "01", label: "Pick size", Icon: Ruler },
-                  { step: "02", label: "Choose finish", Icon: ScanEye },
-                  { step: "03", label: "Pay securely", Icon: CreditCard },
+                  {
+                    step: "01",
+                    label: "Pick Size",
+                    Icon: Ruler,
+                  },
+                  {
+                    step: "02",
+                    label: "Choose Finish",
+                    Icon: ScanEye,
+                  },
+                  {
+                    step: "03",
+                    label: "Secure Payment",
+                    Icon: CreditCard,
+                  },
                 ].map(({ step, label, Icon }) => (
-                  <div key={step} className="border border-white/10 bg-white/[0.025] p-3">
-                    <div className="mb-3 flex items-center justify-between">
-                      <span className="font-mono text-[9px] text-white/30">{step}</span>
-                      <Icon size={13} strokeWidth={1.4} className="text-white/30" />
+                  <div
+                    key={step}
+                    className="group rounded-[1.5rem] border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl transition-all duration-500 hover:border-white/20 hover:bg-white/[0.05]"
+                  >
+                    <div className="mb-5 flex items-center justify-between">
+                      <span className="font-mono text-[10px] text-white/35">
+                        {step}
+                      </span>
+
+                      <Icon
+                        size={14}
+                        strokeWidth={1.5}
+                        className="text-white/35 transition-transform duration-300 group-hover:scale-110"
+                      />
                     </div>
-                    <p className="text-[8px] font-black uppercase tracking-[0.28em] text-white/55">
+
+                    <p className="text-[9px] font-black uppercase tracking-[0.28em] text-white/60">
                       {label}
                     </p>
                   </div>
@@ -257,29 +274,50 @@ const PhotoDetailOverlay = ({
               <button
                 type="button"
                 onClick={handleCheckout}
-                className="group relative flex w-full items-center justify-center gap-4 overflow-hidden border border-white bg-white py-7 text-[10px] font-black uppercase tracking-[0.5em] text-black transition-all duration-500 hover:bg-transparent hover:text-white"
+                className="group relative flex w-full items-center justify-center gap-4 overflow-hidden rounded-[1.5rem] border border-white bg-white py-6 text-[10px] font-black uppercase tracking-[0.5em] text-black transition-all duration-500 hover:bg-transparent hover:text-white"
               >
-                <span>Continue to Checkout</span>
+                {/* Shine */}
+                <div className="animate-shimmer absolute inset-0 hidden bg-gradient-to-r from-transparent via-black/10 to-transparent group-hover:block" />
+
+                <span className="relative z-10">
+                  Continue to Checkout
+                </span>
 
                 <ArrowRight
                   size={16}
-                  className="transition-transform duration-300 group-hover:translate-x-1"
+                  className="relative z-10 transition-transform duration-300 group-hover:translate-x-1"
                 />
               </button>
             </div>
           </div>
 
-          {/* Footer */}
-          <footer className="mt-16 flex items-center justify-between border-t border-white/5 pt-8 text-white/30">
-            <ShieldCheck size={16} strokeWidth={1.5} />
+          {/* FOOTER */}
+          <footer className="mt-14 flex items-center justify-between border-t border-white/10 pt-8 text-white/30">
+            <ShieldCheck size={15} strokeWidth={1.5} />
 
-            <span className="text-[8px] uppercase tracking-[0.4em]">
-              ISOI LUSEKA — All Rights Reserved
+            <span className="text-[8px] uppercase tracking-[0.42em]">
+              ISOI LUSEKA — ALL RIGHTS RESERVED
             </span>
           </footer>
+
+          {/* PREMIUM SCROLL INDICATOR */}
+          <div className="pointer-events-none absolute bottom-8 right-8 hidden lg:flex">
+            <div className="animate-scrollFloat flex items-center gap-4 rounded-full border border-white/10 bg-white/[0.03] px-5 py-3 backdrop-blur-2xl">
+              {/* Mouse */}
+              <div className="flex h-6 w-4 items-start justify-center rounded-full border border-white/25 p-[3px]">
+                <div className="animate-scrollWheel h-1.5 w-1 rounded-full bg-white/70" />
+              </div>
+
+              {/* Text */}
+              <span className="text-[8px] font-medium uppercase tracking-[0.45em] text-white/45">
+                Scroll
+              </span>
+            </div>
+          </div>
         </section>
       </div>
 
+      {/* GLOBAL STYLES */}
       <style jsx global>{`
         @keyframes fadeInUp {
           from {
@@ -293,30 +331,48 @@ const PhotoDetailOverlay = ({
           }
         }
 
-        @keyframes scrollHintDown {
-          0% {
-            transform: translateY(0px);
-            opacity: 0.25;
+        @keyframes shimmer {
+          from {
+            transform: translateX(-120%);
           }
 
-          50% {
-            transform: translateY(8px);
-            opacity: 0.9;
-          }
-
-          100% {
-            transform: translateY(0px);
-            opacity: 0.25;
+          to {
+            transform: translateX(220%);
           }
         }
 
-        @keyframes shimmer {
+        @keyframes scrollWheel {
           0% {
-            transform: translateX(-100%);
+            transform: translateY(0px);
+            opacity: 0;
+          }
+
+          20% {
+            opacity: 1;
+          }
+
+          60% {
+            transform: translateY(8px);
+            opacity: 1;
           }
 
           100% {
-            transform: translateX(200%);
+            transform: translateY(10px);
+            opacity: 0;
+          }
+        }
+
+        @keyframes scrollFloat {
+          0% {
+            transform: translateY(0px);
+          }
+
+          50% {
+            transform: translateY(-4px);
+          }
+
+          100% {
+            transform: translateY(0px);
           }
         }
 
@@ -324,16 +380,25 @@ const PhotoDetailOverlay = ({
           animation: fadeInUp 1s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        .animate-scrollHint {
-          animation: scrollHintDown 1.8s ease-in-out infinite;
+        .animate-shimmer {
+          animation: shimmer 2.5s linear infinite;
         }
 
-        .animate-shimmer {
-          animation: shimmer 4s linear infinite;
+        .animate-scrollWheel {
+          animation: scrollWheel 1.8s ease-in-out infinite;
+        }
+
+        .animate-scrollFloat {
+          animation: scrollFloat 4s ease-in-out infinite;
         }
 
         .no-scrollbar::-webkit-scrollbar {
           display: none;
+        }
+
+        .no-scrollbar {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
         }
 
         @media print {
@@ -342,37 +407,6 @@ const PhotoDetailOverlay = ({
           }
         }
       `}</style>
-
-      {/* Scroll hint (only visible when content likely overflows) */}
-      <div
-        className="pointer-events-none absolute right-8 bottom-10 hidden md:block"
-        aria-hidden="true"
-      >
-        <div className="flex flex-col items-center gap-3 opacity-60">
-          <div className="h-px w-12 bg-white/15" />
-          <div className="text-[10px] uppercase tracking-[0.45em] text-white/40">
-            Scroll
-          </div>
-          <div className="animate-scrollHint">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path
-                d="M12 5v14"
-                stroke="rgba(255,255,255,0.55)"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-              <path
-                d="M6.5 13.5L12 19l5.5-5.5"
-                stroke="rgba(255,255,255,0.55)"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-        </div>
-      </div>
-
     </div>
   );
 };
