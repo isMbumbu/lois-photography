@@ -687,9 +687,11 @@ const GalleryContent = () => {
           align-items: start;
         }
 
-.gal-card.is-portrait .gal-card__img-wrap {
+        .gal-card.is-portrait .gal-card__img-wrap {
           /* Keep a real height for next/image fill */
           aspect-ratio: 4 / 5;
+          /* Make portraits a bit larger */
+          min-height: 340px;
         }
 
         .gal-card.is-portrait .gal-card__meta {

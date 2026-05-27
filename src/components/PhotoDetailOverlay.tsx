@@ -138,6 +138,8 @@ const PhotoDetailOverlay = ({
 
           {/* Image Container */}
           <div className="relative h-full w-full max-w-6xl">
+            <div className="absolute inset-0 z-[1] pointer-events-none bg-black/10" aria-hidden="true" />
+
             {photo.url?.trim() ? (
               <Image
                 src={photo.url}
@@ -146,8 +148,8 @@ const PhotoDetailOverlay = ({
                 priority
                 unoptimized
                 draggable={false}
-                onLoadingComplete={() => setIsLoaded(true)}
-                className={`object-contain transition-all duration-1000 ease-out
+                onLoad={() => setIsLoaded(true)}
+                className={`relative z-[2] object-contain transition-all duration-1000 ease-out
                   ${
                     isLoaded
                       ? "scale-100 opacity-100 blur-0"
@@ -177,7 +179,7 @@ const PhotoDetailOverlay = ({
         </section>
 
         {/* RIGHT SIDE */}
-        <section className="no-scrollbar relative flex h-full w-full flex-col justify-between overflow-y-auto bg-[#040404] px-8 py-10 md:px-14 lg:w-[40%] lg:px-16 lg:py-16">
+        <section className="no-scrollbar relative flex h-full w-full flex-col overflow-y-auto bg-[#040404] px-8 py-10 md:px-14 lg:w-[40%] lg:px-16 lg:py-16">
           <div className="animate-fadeInUp space-y-12">
             {/* Header */}
             <header className="space-y-5">
@@ -291,20 +293,20 @@ const PhotoDetailOverlay = ({
           }
         }
 
-        @keyframes scrollHint {
+        @keyframes scrollHintDown {
           0% {
-            transform: translateX(0px);
-            opacity: 0.3;
+            transform: translateY(0px);
+            opacity: 0.25;
           }
 
           50% {
-            transform: translateX(6px);
-            opacity: 1;
+            transform: translateY(8px);
+            opacity: 0.9;
           }
 
           100% {
-            transform: translateX(0px);
-            opacity: 0.3;
+            transform: translateY(0px);
+            opacity: 0.25;
           }
         }
 
@@ -323,7 +325,7 @@ const PhotoDetailOverlay = ({
         }
 
         .animate-scrollHint {
-          animation: scrollHint 1.8s ease-in-out infinite;
+          animation: scrollHintDown 1.8s ease-in-out infinite;
         }
 
         .animate-shimmer {
@@ -340,6 +342,37 @@ const PhotoDetailOverlay = ({
           }
         }
       `}</style>
+
+      {/* Scroll hint (only visible when content likely overflows) */}
+      <div
+        className="pointer-events-none absolute right-8 bottom-10 hidden md:block"
+        aria-hidden="true"
+      >
+        <div className="flex flex-col items-center gap-3 opacity-60">
+          <div className="h-px w-12 bg-white/15" />
+          <div className="text-[10px] uppercase tracking-[0.45em] text-white/40">
+            Scroll
+          </div>
+          <div className="animate-scrollHint">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path
+                d="M12 5v14"
+                stroke="rgba(255,255,255,0.55)"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+              <path
+                d="M6.5 13.5L12 19l5.5-5.5"
+                stroke="rgba(255,255,255,0.55)"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+        </div>
+      </div>
+
     </div>
   );
 };
