@@ -670,8 +670,31 @@ const GalleryContent = () => {
           }
         }
 
-        /* ─── Card ────────────────────────────── */
+        /* ─── Card layout (portrait/landscape) ───────────────────────── */
         .gal-card { display: flex; flex-direction: column; }
+
+        /* Landscape: keep tall wide image, put meta/description at bottom */
+        .gal-card.is-landscape {
+          display: flex;
+          flex-direction: column;
+        }
+
+        /* Portrait: image on left, meta on the right */
+        .gal-card.is-portrait {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1.25rem;
+          align-items: start;
+        }
+
+.gal-card.is-portrait .gal-card__img-wrap {
+          /* Keep a real height for next/image fill */
+          aspect-ratio: 4 / 5;
+        }
+
+        .gal-card.is-portrait .gal-card__meta {
+          padding: 0;
+        }
 
         /* landscape cards span both columns */
         @media (min-width: 640px) {
@@ -947,6 +970,10 @@ const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
   const [isReady, setIsReady] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
 
+  const cardLayoutClass = isLandscape
+    ? "is-landscape"
+    : "is-portrait";
+
   const handleAcquire = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
@@ -958,7 +985,7 @@ const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
   return (
     <motion.article
       variants={itemVariants}
-      className={`gal-card ${isLandscape ? "is-landscape" : ""}`}
+      className={`gal-card ${cardLayoutClass}`}
       aria-label={`Photo: ${photo.title}`}
     >
       <div
