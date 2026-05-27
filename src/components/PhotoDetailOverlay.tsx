@@ -138,22 +138,26 @@ const PhotoDetailOverlay = ({
 
           {/* Image Container */}
           <div className="relative h-full w-full max-w-6xl">
-            <Image
-              src={photo.url}
-              alt={photo.title}
-              fill
-              priority
-              unoptimized
-              draggable={false}
-              onLoadingComplete={() => setIsLoaded(true)}
-              className={`object-contain transition-all duration-1000 ease-out
-                ${
-                  isLoaded
-                    ? "scale-100 opacity-100 blur-0"
-                    : "scale-105 opacity-0 blur-2xl"
-                }
-              `}
-            />
+            {photo.url?.trim() ? (
+              <Image
+                src={photo.url}
+                alt={photo.title}
+                fill
+                priority
+                unoptimized
+                draggable={false}
+                onLoadingComplete={() => setIsLoaded(true)}
+                className={`object-contain transition-all duration-1000 ease-out
+                  ${
+                    isLoaded
+                      ? "scale-100 opacity-100 blur-0"
+                      : "scale-105 opacity-0 blur-2xl"
+                  }
+                `}
+              />
+            ) : (
+              <div className="h-full w-full bg-[#0c0c0c]" aria-hidden="true" />
+            )}
 
             {/* Protection Layer */}
             <div className="absolute inset-0 z-20 cursor-crosshair" />

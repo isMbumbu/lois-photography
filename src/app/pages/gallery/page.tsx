@@ -119,7 +119,8 @@ const GalleryContent = () => {
             ...p,
             url: p.url || p.src || getImageUrl(p.image_url || ""),
             category: p.category.trim().toLowerCase(),
-          }));
+          }))
+          .filter((p) => Boolean(p.url?.trim()));
         setPhotos(valid);
         setFilter(categoryQuery ? categoryQuery.toLowerCase() : valid[0]?.category ?? "");
       } catch (e) {
@@ -968,22 +969,28 @@ const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
         aria-label={`Open ${photo.title}`}
         onKeyDown={(e) => e.key === "Enter" && onSelect()}
       >
-        <Image
-          src={photo.url}
-          alt={photo.title}
-          fill
-          sizes="(max-width: 639px) 100vw, (max-width: 1279px) 50vw, 660px"
-          unoptimized
-          loading={index < 2 ? "eager" : "lazy"}
-          priority={index < 2}
-          placeholder="blur"
-          blurDataURL={shimmerBlurData}
-          onLoad={(event) => {
-            setIsReady(true);
-            setIsLandscape(event.currentTarget.naturalWidth > event.currentTarget.naturalHeight);
-          }}
-          className={`gal-card__img ${isReady ? "is-ready" : "is-loading"}`}
-        />
+        {photo.url?.trim() ? (
+          <Image
+            src={photo.url}
+            alt={photo.title}
+            fill
+            sizes="(max-width: 639px) 100vw, (max-width: 1279px) 50vw, 660px"
+            unoptimized
+            loading={index < 2 ? "eager" : "lazy"}
+            priority={index < 2}
+            placeholder="blur"
+            blurDataURL={shimmerBlurData}
+            onLoad={(event) => {
+              setIsReady(true);
+              setIsLandscape(
+                event.currentTarget.naturalWidth > event.currentTarget.naturalHeight,
+              );
+            }}
+            className={`gal-card__img ${isReady ? "is-ready" : "is-loading"}`}
+          />
+        ) : (
+          <div className="gal-card__img is-loading" aria-hidden="true" />
+        )}
 
         {!isReady && <div className="gal-card__shimmer" aria-hidden="true" />}
         <span className="gal-card__idx" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>

@@ -1,4 +1,3 @@
-
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://api.isoi-photography.co.ke";
 const API_TOKEN = process.env.NEXT_PUBLIC_API_TOKEN;
 export const IMAGE_BASE = process.env.NEXT_PUBLIC_IMAGE_BASE_URL || `${API_BASE}/uploads`;
@@ -36,35 +35,52 @@ export class ApiRequestError extends Error {
 
 const getAuthHeaders = () => {
   const headers: Record<string, string> = {};
-  const storedToken = typeof window !== "undefined" ? window.localStorage.getItem("authToken") : null;
+  const storedToken =
+    typeof window !== "undefined" ? window.localStorage.getItem("authToken") : null;
   const token = API_TOKEN || storedToken;
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
+  if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 };
 
+/* ─── In-memory photo cache ───────────────────────────────────────────────────
+   All components (Navbar, Gallery, FineArtPrints) share one in-flight Promise,
+   so only ONE network request fires per page load. Reused for 60 s; cleared on
+   error so the next caller retries automatically.
+──────────────────────────────────────────────────────────────────────────── */
+const CACHE_TTL = 60_000;
+let _photosCache: Promise<unknown> | null = null;
+let _photosCacheTime = 0;
+
 export const fetchPhotos = async () => {
+  const now = Date.now();
+  if (_photosCache && now - _photosCacheTime < CACHE_TTL) return _photosCache;
+
   const headers = getAuthHeaders();
 
-  // Use local API route to avoid CORS issues
-  const response = await fetch('/api/photos', {
-    headers,
+  // Call the external API directly — it already sends Access-Control-Allow-Origin: *
+  // so no Next.js proxy route is needed, and we avoid server-side timeout issues.
+  _photosCache = fetch(`${API_BASE}/photos`, { headers }).then(async (response) => {
+    if (!response.ok) {
+      _photosCache = null;
+      throw new Error(`Failed to fetch photos: ${response.status} ${response.statusText}`);
+    }
+    return response.json();
   });
 
-  if (!response.ok) {
-    throw new Error(`Failed to fetch photos: ${response.status} ${response.statusText}`);
-  }
+  _photosCacheTime = now;
+  return _photosCache;
+};
 
-  return response.json();
+export const invalidatePhotosCache = () => {
+  _photosCache = null;
+  _photosCacheTime = 0;
 };
 
 export const fetchPhoto = async (id: string | number) => {
   const headers = getAuthHeaders();
 
-  const response = await fetch(`/api/photos/${encodeURIComponent(String(id))}`, {
+  // Also call the external API directly for single-photo fetches.
+  const response = await fetch(`${API_BASE}/photos/${encodeURIComponent(String(id))}`, {
     headers,
   });
 
@@ -98,12 +114,10 @@ export const createOrder = async (payload: CreateOrderPayload): Promise<OrderRes
   };
 };
 
-export const getImageUrl = (path: string) => {
+export const getImageUrl = (path: string): string => {
   if (!path) return "";
   const url = /^https?:\/\//i.test(path)
     ? path
     : `${IMAGE_BASE}/${path.replace(/^\/+/, "")}`;
-  const encodedUrl = encodeURI(url);
-  console.log('getImageUrl:', { path, url, encodedUrl });
-  return encodedUrl;
+  return encodeURI(url);
 };
