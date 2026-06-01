@@ -12,6 +12,8 @@ import { ArrowRight, Check, Plus } from "lucide-react";
 const InquiriesPage = () => {
   const [submitted, setSubmitted] = useState(false);
   const [message, setMessage] = useState("");
+  const [identity, setIdentity] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-resize textarea logic for a seamless editorial look
@@ -82,12 +84,24 @@ const InquiriesPage = () => {
               {/* Form Body */}
               <motion.form 
                 variants={itemVariants}
-                onSubmit={(e) => { e.preventDefault(); setSubmitted(true); }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  // Open user's email client with prefilled message to the artist
+                  const to = "Lusekaisoi98@gmail.com";
+                  const subject = encodeURIComponent(`Inquiry from ${identity || "Website"}`);
+                  const bodyLines = [] as string[];
+                  if (identity) bodyLines.push(`Name: ${identity}`);
+                  if (contactEmail) bodyLines.push(`Contact: ${contactEmail}`);
+                  if (message) bodyLines.push(`\nMessage:\n${message}`);
+                  const body = encodeURIComponent(bodyLines.join("\n\n"));
+                  window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
+                  setSubmitted(true);
+                }}
                 className="lg:col-span-8 space-y-20 lg:pl-20"
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-                  <FormField label="01. Identity" placeholder="Full Name" required />
-                  <FormField label="02. Contact" placeholder="Email Address" type="email" required />
+                  <FormField label="01. Identity" placeholder="Full Name" required value={identity} onChange={(e:any)=>setIdentity(e.target.value)} />
+                  <FormField label="02. Contact" placeholder="Email Address" type="email" required value={contactEmail} onChange={(e:any)=>setContactEmail(e.target.value)} />
                 </div>
 
                 <div className="group space-y-4">

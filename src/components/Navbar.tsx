@@ -118,6 +118,7 @@ const Navbar: React.FC = () => {
           </div>
 
           <Link href={GALLERY_PATH} className="hover:text-white/40 transition-colors">Archive</Link>
+          <Link href="/register" className="hover:text-white/40 transition-colors">Register</Link>
           <Link href="/contact" className="hover:text-white/40 transition-colors">Inquiries</Link>
         </div>
 
@@ -172,6 +173,7 @@ const Navbar: React.FC = () => {
                 { name: "Home", href: "/" },
                 { name: "Limited Editions", href: `${GALLERY_PATH}?category=Limited Edition` },
                 { name: "Archive", href: GALLERY_PATH },
+                { name: "Register", href: "/register" },
                 { name: "Inquiries", href: "/contact" }
               ].map((link) => (
                 <Link 

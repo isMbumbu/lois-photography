@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -144,6 +145,7 @@ const CheckoutContent = () => {
   const [customerPhone, setCustomerPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<CheckoutStatus | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     const loadPhoto = async () => {
@@ -219,6 +221,11 @@ const CheckoutContent = () => {
       const stkResponse = result.stk_response;
 
       if (orderCreated && stkResponse?.ResponseCode === "0") {
+        // Redirect customers to the tracker page which polls the backend for payment status
+        if (orderId) {
+          router.push(`/checkout/tracker?order_id=${encodeURIComponent(orderId)}`);
+          return;
+        }
         setStatus({ kind: "success", title: "Order created.", body: "Check your phone to complete payment.", orderId });
         return;
       }
