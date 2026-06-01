@@ -7,6 +7,14 @@ export interface CreateOrderPayload {
   customer_email: string;
   customer_phone: string;
   amount: number;
+  customer_id?: number | string;
+  customer_name?: string;
+  size?: string;
+  finish?: string;
+  currency?: string;
+  photo_title?: string;
+  photo_category?: string;
+  account_checkout?: boolean;
 }
 
 export interface OrderResult {
@@ -92,7 +100,7 @@ export const fetchPhoto = async (id: string | number) => {
 };
 
 export const createOrder = async (payload: CreateOrderPayload): Promise<OrderResult> => {
-  const response = await fetch("/api/orders", {
+  const response = await fetch(`${API_BASE}/orders`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

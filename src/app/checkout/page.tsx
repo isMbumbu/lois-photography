@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { ApiRequestError, createOrder, fetchPhoto, fetchPhotos, getImageUrl } from "@/services/api";
+import { fetchCurrentCustomer } from "@/services/customers";
 
 type FinishType = "canvas" | "frame";
 type CheckoutMode = "guest" | "account";
@@ -143,6 +144,8 @@ const CheckoutContent = () => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("daraja");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [accountCustomer, setAccountCustomer] = useState<Record<string, unknown> | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<CheckoutStatus | null>(null);
   const router = useRouter();
@@ -180,6 +183,62 @@ const CheckoutContent = () => {
     loadPhoto();
   }, [photoId]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const token = window.localStorage.getItem("authToken");
+    const authenticated = Boolean(token);
+    setIsLoggedIn(authenticated);
+
+    if (!authenticated) return;
+
+    const loadAccountCustomer = async () => {
+      try {
+        const result = await fetchCurrentCustomer();
+        const customer = result.customer || null;
+        setAccountCustomer(customer);
+
+        if (customer?.email) {
+          setCustomerEmail(String(customer.email ?? ""));
+        }
+        if (customer?.phone) {
+          setCustomerPhone(String(customer.phone ?? ""));
+        }
+
+        setCheckoutMode("account");
+      } catch (error) {
+        console.warn("Unable to load checkout account customer:", error);
+        window.localStorage.removeItem("authToken");
+        setIsLoggedIn(false);
+        setAccountCustomer(null);
+      }
+    };
+
+    loadAccountCustomer();
+  }, []);
+
+  useEffect(() => {
+    if (checkoutMode !== "account" || !isLoggedIn || accountCustomer) return;
+
+    const loadAccountCustomer = async () => {
+      try {
+        const result = await fetchCurrentCustomer();
+        const customer = result.customer || null;
+        setAccountCustomer(customer);
+
+        if (customer?.email) {
+          setCustomerEmail(String(customer.email ?? ""));
+        }
+        if (customer?.phone) {
+          setCustomerPhone(String(customer.phone ?? ""));
+        }
+      } catch (error) {
+        console.warn("Unable to load account customer on checkout mode switch:", error);
+      }
+    };
+
+    loadAccountCustomer();
+  }, [checkoutMode, isLoggedIn, accountCustomer]);
+
   const currency = photo?.currency || "KES";
   const baseAmount = parseMoney(photo?.price ?? photo?.amount);
   const sizes = useMemo(() => photo?.sizes || [], [photo?.sizes]);
@@ -198,22 +257,40 @@ const CheckoutContent = () => {
     photo && isForSale && total > 0 &&
     hasCheckoutSize &&
     customerEmail.trim() && customerPhone.trim() &&
-    paymentMethod === "daraja"
+    paymentMethod === "daraja" &&
+    (checkoutMode !== "account" || isLoggedIn)
   );
 
   const handleConfirmOrder = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!photo || !canSubmit) return;
+    if (!photo || !canSubmit) {
+      if (checkoutMode === "account" && !isLoggedIn) {
+        setStatus({ kind: "error", title: "Login required.", body: "Please sign in to use your account details for checkout." });
+      }
+      return;
+    }
 
     setSubmitting(true);
     setStatus(null);
 
     try {
+      const accountCustomerId = accountCustomer && (typeof accountCustomer.id === "string" || typeof accountCustomer.id === "number")
+        ? accountCustomer.id
+        : undefined;
+
       const result = await createOrder({
         photo_id: Number(photo.id),
         customer_email: customerEmail.trim(),
         customer_phone: customerPhone.trim(),
         amount: total,
+        customer_id: accountCustomerId,
+        customer_name: accountCustomer ? String(accountCustomer.name ?? "") : undefined,
+        size: selectedSize?.label ?? undefined,
+        finish: selectedFinish,
+        currency,
+        photo_title: String(photo.title ?? ""),
+        photo_category: String(photo.category ?? ""),
+        account_checkout: checkoutMode === "account",
       });
 
       const orderCreated = result.order_http === 201 || result.message === "Order created" || Boolean(result.order_id);
@@ -929,7 +1006,13 @@ const CheckoutContent = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setCheckoutMode("account")}
+                      onClick={() => {
+                        if (isLoggedIn) {
+                          setCheckoutMode("account");
+                        } else {
+                          router.push("/login");
+                        }
+                      }}
                       className={`mode-btn ${checkoutMode === "account" ? "active" : ""}`}
                     >
                       Account
@@ -937,9 +1020,20 @@ const CheckoutContent = () => {
                   </div>
 
                   {checkoutMode === "account" && (
-                    <p className="warn-note">
-                      Sign-in and account creation can be connected here for saved orders and order history. Guest checkout remains available now.
-                    </p>
+                    <>
+                      <p className="warn-note">
+                        {isLoggedIn
+                          ? "Using your saved account email and phone for checkout."
+                          : "Please sign in to use account checkout. Guest checkout remains available."}
+                      </p>
+                      {!isLoggedIn && (
+                        <p className="warn-note">
+                          <Link href="/login" className="underline">
+                            Sign in to continue with account checkout.
+                          </Link>
+                        </p>
+                      )}
+                    </>
                   )}
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
@@ -953,6 +1047,7 @@ const CheckoutContent = () => {
                         placeholder="buyer@example.com"
                         autoComplete="email"
                         className="field-input"
+                        readOnly={checkoutMode === "account" && isLoggedIn}
                       />
                     </label>
                     <label className="field">
@@ -966,6 +1061,7 @@ const CheckoutContent = () => {
                         inputMode="tel"
                         autoComplete="tel"
                         className="field-input"
+                        readOnly={checkoutMode === "account" && isLoggedIn}
                       />
                     </label>
                   </div>
