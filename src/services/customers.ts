@@ -58,11 +58,15 @@ export const verifyEmail = async (token: string) => {
 
 export const loginCustomer = async (payload: LoginPayload) => {
   const result = await sendRequest<LoginResult>("/api/customers/login", payload);
-  if (result?.token) {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(AUTH_TOKEN_KEY, result.token);
-    }
+
+  if (!result?.token || typeof result.token !== "string") {
+    throw new ApiRequestError("Login response did not include a valid token.", 500, result);
   }
+
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(AUTH_TOKEN_KEY, result.token);
+  }
+
   return result;
 };
 

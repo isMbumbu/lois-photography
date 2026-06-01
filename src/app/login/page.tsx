@@ -14,6 +14,12 @@ const LoginPage = () => {
   const [status, setStatus] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && window.localStorage.getItem("authToken")) {
+      router.push("/account");
+    }
+  }, [router]);
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setStatus(null);
@@ -22,7 +28,7 @@ const LoginPage = () => {
     try {
       await loginCustomer({ email: email.trim(), password });
       setStatus({ kind: "success", message: "Login successful. Redirecting…" });
-      setTimeout(() => router.push("/"), 1000);
+      setTimeout(() => router.push("/account"), 1000);
     } catch (error) {
       const message = error instanceof ApiRequestError ? error.message : "Login failed. Please try again.";
       setStatus({ kind: "error", message });

@@ -2,11 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { fetchCurrentCustomer, fetchCustomerOrders, clearAuthToken } from "@/services/customers";
 import { ApiRequestError } from "@/services/api";
 import { LogOut } from "lucide-react";
 
 const AccountPage = () => {
+  const router = useRouter();
   const [customer, setCustomer] = useState<Record<string, unknown> | null>(null);
   const [orders, setOrders] = useState<Array<Record<string, unknown>>>([]);
   const [status, setStatus] = useState<{ kind: "success" | "error" | "info"; message: string } | null>(null);
@@ -26,14 +28,27 @@ const AccountPage = () => {
         const message = error instanceof ApiRequestError
           ? error.message
           : "Unable to load account information.";
+
+        if (error instanceof ApiRequestError && error.status === 401) {
+          clearAuthToken();
+          router.push("/login");
+          return;
+        }
+
         setStatus({ kind: "error", message });
       } finally {
         setLoading(false);
       }
     };
 
+    const token = typeof window !== "undefined" ? window.localStorage.getItem("authToken") : null;
+    if (!token) {
+      router.push("/login");
+      return;
+    }
+
     load();
-  }, []);
+  }, [router]);
 
   const handleLogout = () => {
     clearAuthToken();

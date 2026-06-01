@@ -16,6 +16,7 @@ interface NavPhoto {
 const Navbar: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [photos, setPhotos] = useState<NavPhoto[]>([]);
   
@@ -27,7 +28,11 @@ const Navbar: React.FC = () => {
   useEffect(() => {
     const mountTimer = window.setTimeout(() => setIsMounted(true), 0);
     const handleScroll = () => setScrolled(window.scrollY > 20);
+    const handleStorage = () => setIsAuthenticated(!!window.localStorage.getItem("authToken"));
+
     window.addEventListener("scroll", handleScroll);
+    window.addEventListener("storage", handleStorage);
+    setIsAuthenticated(!!window.localStorage.getItem("authToken"));
 
     const fetchNavData = async () => {
       try {
@@ -36,9 +41,11 @@ const Navbar: React.FC = () => {
       } catch (e) { console.error("Nav Load Error:", e); }
     };
     fetchNavData();
+
     return () => {
       window.clearTimeout(mountTimer);
       window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("storage", handleStorage);
     };
   }, []);
 
@@ -118,7 +125,11 @@ const Navbar: React.FC = () => {
           </div>
 
           <Link href={GALLERY_PATH} className="hover:text-white/40 transition-colors">Archive</Link>
-          <Link href="/register" className="hover:text-white/40 transition-colors">Register</Link>
+          {isAuthenticated ? (
+            <Link href="/account" className="hover:text-white/40 transition-colors">My Account</Link>
+          ) : (
+            <Link href="/register" className="hover:text-white/40 transition-colors">Register</Link>
+          )}
           <Link href="/contact" className="hover:text-white/40 transition-colors">Inquiries</Link>
         </div>
 
@@ -141,9 +152,9 @@ const Navbar: React.FC = () => {
             <div className="w-4 h-[1px] bg-white ml-auto group-hover:w-6 transition-all" />
           </button>
 
-          <Link href="/login" className="hidden lg:flex items-center gap-3 border border-white/10 px-6 py-2.5 rounded-full hover:bg-white hover:text-black transition-all group">
+          <Link href={isAuthenticated ? "/account" : "/login"} className="hidden lg:flex items-center gap-3 border border-white/10 px-6 py-2.5 rounded-full hover:bg-white hover:text-black transition-all group">
              <User size={12} className="opacity-40 group-hover:opacity-100" />
-             <span className="text-[8px] tracking-[0.3em] uppercase font-black">Client Access</span>
+             <span className="text-[8px] tracking-[0.3em] uppercase font-black">{isAuthenticated ? "My Account" : "Client Access"}</span>
           </Link>
         </div>
       </nav>
@@ -173,7 +184,7 @@ const Navbar: React.FC = () => {
                 { name: "Home", href: "/" },
                 { name: "Limited Editions", href: `${GALLERY_PATH}?category=Limited Edition` },
                 { name: "Archive", href: GALLERY_PATH },
-                { name: "Register", href: "/register" },
+                isAuthenticated ? { name: "Account", href: "/account" } : { name: "Register", href: "/register" },
                 { name: "Inquiries", href: "/contact" }
               ].map((link) => (
                 <Link 
@@ -193,8 +204,8 @@ const Navbar: React.FC = () => {
                     Nairobi, Kenya <br /> 
                     <span className="text-white/10 font-medium">Archive 2026</span>
                 </p>
-                <Link href="/login" className="text-[10px] tracking-[0.2em] uppercase font-black border-b border-white pb-1">
-                    Client Login
+                <Link href={isAuthenticated ? "/account" : "/login"} className="text-[10px] tracking-[0.2em] uppercase font-black border-b border-white pb-1">
+                    {isAuthenticated ? "My Account" : "Client Login"}
                 </Link>
             </div>
           </motion.div>
