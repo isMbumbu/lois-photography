@@ -699,9 +699,9 @@ const GalleryContent = () => {
         }
         @media (pointer: coarse) { .gal-card__img-wrap { cursor: pointer; } }
 
-        /* ─── Aspect ratios — uniform ─────────── */
-        .gal-card__img-wrap            { aspect-ratio: 4/5; }
-        .gal-card.is-landscape .gal-card__img-wrap { aspect-ratio: 16/7; }
+        /* ─── Aspect ratios — flexible for full image display ─────────── */
+        .gal-card__img-wrap            { aspect-ratio: auto; }
+        .gal-card.is-landscape .gal-card__img-wrap { aspect-ratio: auto; }
 
         /* inset border on hover */
         .gal-card__img-wrap::after {
@@ -717,9 +717,9 @@ const GalleryContent = () => {
           box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12);
         }
 
-        /* image — always cover, no padding */
+        /* image — contain to show full image */
         .gal-card__img {
-          object-fit: cover;
+          object-fit: contain;
           transition: transform 2.4s cubic-bezier(0.16, 1, 0.3, 1), filter 0.9s ease, opacity 0.6s ease;
           filter: saturate(0.6) brightness(0.88);
           will-change: transform;
