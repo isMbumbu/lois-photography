@@ -719,7 +719,6 @@ const GalleryContent = () => {
           background: #0c0c0c;
           cursor: none;
           min-height: 280px;
-          border-radius: 1rem;
         }
         @media (pointer: coarse) { .gal-card__img-wrap { cursor: pointer; } }
 
