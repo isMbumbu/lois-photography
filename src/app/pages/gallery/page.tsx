@@ -684,41 +684,18 @@ const GalleryContent = () => {
           flex-direction: column;
         }
 
-        /* Portrait cards stack on mobile and use two columns on larger screens */
-        .gal-card.is-portrait {
-          display: flex;
-          flex-direction: column;
-        }
-
         @media (min-width: 640px) {
-          .gal-card.is-portrait {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1.25rem;
-            align-items: start;
-          }
-
           .gal-card.is-landscape {
             grid-column: 1 / -1;
           }
         }
 
-        .gal-card.is-portrait .gal-card__img-wrap {
-          aspect-ratio: 4 / 5;
-          min-height: 340px;
-        }
-
-        .gal-card.is-portrait .gal-card__meta {
-          padding: 0;
-        }
-
-        /* Image wrapper */
         .gal-card__img-wrap {
           position: relative;
           overflow: hidden;
           background: #0c0c0c;
           cursor: none;
-          min-height: 280px;
+          min-height: 340px;
         }
         @media (pointer: coarse) { .gal-card__img-wrap { cursor: pointer; } }
 
@@ -814,7 +791,7 @@ const GalleryContent = () => {
 
         /* ─── Meta ────────────────────────────── */
         .gal-card__meta {
-          padding: 1.2rem 0 0;
+          padding: 1.5rem 0 0;
           display: flex;
           flex-direction: column;
           gap: 0.75rem;
