@@ -7,7 +7,6 @@ import React, {
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion";
-import Navbar from "@/components/Navbar";
 import PhotoDetailOverlay from "@/components/PhotoDetailOverlay";
 import { fetchPhotos, getImageUrl } from "@/services/api";
 
@@ -671,7 +670,13 @@ const GalleryContent = () => {
         }
 
         /* ─── Card layout (portrait/landscape) ───────────────────────── */
-        .gal-card { display: flex; flex-direction: column; }
+        .gal-card {
+          display: flex;
+          flex-direction: column;
+          gap: 1.5rem;
+          overflow: hidden;
+          min-width: 0;
+        }
 
         /* Landscape: keep tall wide image, put meta/description at bottom */
         .gal-card.is-landscape {
@@ -679,30 +684,32 @@ const GalleryContent = () => {
           flex-direction: column;
         }
 
-        /* Portrait: image on left, meta on the right */
+        /* Portrait cards stack on mobile and use two columns on larger screens */
         .gal-card.is-portrait {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 1.25rem;
-          align-items: start;
+          display: flex;
+          flex-direction: column;
+        }
+
+        @media (min-width: 640px) {
+          .gal-card.is-portrait {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.25rem;
+            align-items: start;
+          }
+
+          .gal-card.is-landscape {
+            grid-column: 1 / -1;
+          }
         }
 
         .gal-card.is-portrait .gal-card__img-wrap {
-          /* Keep a real height for next/image fill */
           aspect-ratio: 4 / 5;
-          /* Make portraits a bit larger */
           min-height: 340px;
         }
 
         .gal-card.is-portrait .gal-card__meta {
           padding: 0;
-        }
-
-        /* landscape cards span both columns */
-        @media (min-width: 640px) {
-          .gal-card.is-landscape {
-            grid-column: 1 / -1;
-          }
         }
 
         /* Image wrapper */
@@ -711,6 +718,8 @@ const GalleryContent = () => {
           overflow: hidden;
           background: #0c0c0c;
           cursor: none;
+          min-height: 280px;
+          border-radius: 1rem;
         }
         @media (pointer: coarse) { .gal-card__img-wrap { cursor: pointer; } }
 
@@ -809,13 +818,15 @@ const GalleryContent = () => {
           padding: 1.2rem 0 0;
           display: flex;
           flex-direction: column;
-          gap: 0.65rem;
+          gap: 0.75rem;
+          min-width: 0;
         }
         .gal-card__row {
           display: flex;
           justify-content: space-between;
           align-items: baseline;
           gap: 1rem;
+          min-width: 0;
         }
         .gal-card__title {
           font-family: 'Cormorant Garamond', Georgia, serif;
@@ -825,6 +836,8 @@ const GalleryContent = () => {
           line-height: 1.1;
           color: rgba(255,255,255,0.78);
           transition: font-style 0.3s ease, color 0.3s ease;
+          min-width: 0;
+          overflow-wrap: anywhere;
         }
         .gal-card:hover .gal-card__title { font-style: italic; color: #fff; }
         .gal-card__id {
@@ -844,6 +857,8 @@ const GalleryContent = () => {
           font-weight: 300;
           border-left: 1px solid rgba(255,255,255,0.06);
           padding-left: 0.875rem;
+          min-width: 0;
+          overflow-wrap: anywhere;
         }
         .gal-card__actions {
           display: flex;
@@ -852,6 +867,9 @@ const GalleryContent = () => {
           padding-top: 0.85rem;
           border-top: 1px solid rgba(255,255,255,0.04);
           margin-top: 0.1rem;
+          min-width: 0;
+          flex-wrap: wrap;
+          gap: 0.75rem;
         }
         .gal-card__edition {
           font-family: 'Syne', sans-serif;
@@ -1075,7 +1093,6 @@ PhotoCard.displayName = "PhotoCard";
 ───────────────────────────────────────────────── */
 const GalleryPage = () => (
   <>
-    <Navbar />
     <Suspense fallback={<div style={{ background: "#050505", minHeight: "100svh" }} />}>
       <GalleryContent />
     </Suspense>

@@ -14,7 +14,6 @@ import {
   Smartphone,
   WalletCards,
 } from "lucide-react";
-import Navbar from "@/components/Navbar";
 import { ApiRequestError, createOrder, fetchPhoto, fetchPhotos, getImageUrl } from "@/services/api";
 import { fetchCurrentCustomer } from "@/services/customers";
 
@@ -1138,7 +1137,6 @@ const CheckoutContent = () => {
 
 const CheckoutPage = () => (
   <>
-    <Navbar />
     <Suspense fallback={<div style={{ minHeight: "100svh", background: "#060608" }} />}>
       <CheckoutContent />
     </Suspense>

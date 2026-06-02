@@ -4,7 +4,6 @@ import React, { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Plus, Loader2 } from "lucide-react";
-import Navbar from "@/components/Navbar";
 import { fetchPhotos, getImageUrl } from "@/services/api";
 
 interface CollectionPhoto {
@@ -97,8 +96,6 @@ const CollectionsPage = () => {
 
   return (
     <>
-      <Navbar />
-
       <main className="min-h-screen bg-[#F9F7F2] text-[#1a1a1a] pt-32 pb-32 px-6 md:px-12 lg:px-20">
         
         <div className="flex justify-between items-center mb-20">
