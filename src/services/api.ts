@@ -7,6 +7,7 @@ export interface CreateOrderPayload {
   customer_email: string;
   customer_phone: string;
   amount: number;
+  payment_method?: string;
   customer_id?: number | string;
   customer_name?: string;
   size?: string;
@@ -121,6 +122,7 @@ export const createOrder = async (payload: CreateOrderPayload): Promise<OrderRes
     order_http: response.status,
   };
 };
+
 
 export const getImageUrl = (path: string): string => {
   if (!path) return "";

@@ -14,12 +14,18 @@ import {
   Smartphone,
   WalletCards,
 } from "lucide-react";
-import { ApiRequestError, createOrder, fetchPhoto, fetchPhotos, getImageUrl } from "@/services/api";
+import {
+  ApiRequestError,
+  createOrder,
+  fetchPhoto,
+  fetchPhotos,
+  getImageUrl,
+} from "@/services/api";
 import { fetchCurrentCustomer } from "@/services/customers";
 
 type FinishType = "canvas" | "frame";
 type CheckoutMode = "guest" | "account";
-type PaymentMethod = "daraja" | "card" | "paypal";
+type PaymentMethod = "daraja" | "stripe" | "paypal";
 
 interface PhotoSize {
   key: string;
@@ -53,6 +59,65 @@ interface CheckoutStatus {
   body: string;
   orderId?: string;
 }
+
+const getStringField = (payload: unknown, keys: string[]) => {
+  if (!payload || typeof payload !== "object") return undefined;
+
+  const record = payload as Record<string, unknown>;
+
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value;
+  }
+
+  return undefined;
+};
+
+const getNestedStringField = (payload: unknown, path: string[]) => {
+  let current = payload;
+
+  for (const key of path) {
+    if (!current || typeof current !== "object") return undefined;
+    current = (current as Record<string, unknown>)[key];
+  }
+
+  return typeof current === "string" && current.trim() ? current : undefined;
+};
+
+const getPaypalRedirectUrl = (payload: unknown) => (
+  getStringField(payload, [
+    "paypal_url",
+    "paypal_approval_url",
+    "approval_url",
+    "approvalUrl",
+    "payment_url",
+    "paymentUrl",
+    "redirect_url",
+    "redirectUrl",
+    "checkout_url",
+    "checkoutUrl",
+  ]) ||
+  getNestedStringField(payload, ["paypal", "approval_url"]) ||
+  getNestedStringField(payload, ["paypal", "redirect_url"]) ||
+  getNestedStringField(payload, ["payment", "approval_url"]) ||
+  getNestedStringField(payload, ["payment", "redirect_url"])
+);
+
+const getStripeRedirectUrl = (payload: unknown) => (
+  getStringField(payload, [
+    "stripe_url",
+    "stripeUrl",
+    "checkout_url",
+    "checkoutUrl",
+    "payment_url",
+    "paymentUrl",
+  ]) ||
+  getNestedStringField(payload, ["stripe_session", "url"])
+);
+
+const getPaymentRedirectUrl = (payload: unknown) => (
+  getStripeRedirectUrl(payload) || getPaypalRedirectUrl(payload)
+);
 
 const parseMoney = (value: string | number | null | undefined) => {
   const amount = Number(value);
@@ -140,7 +205,7 @@ const CheckoutContent = () => {
   const [selectedSize, setSelectedSize] = useState<PhotoSize | null>(null);
   const [selectedFinish, setSelectedFinish] = useState<FinishType>("canvas");
   const [checkoutMode, setCheckoutMode] = useState<CheckoutMode>("guest");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("daraja");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("paypal");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [accountCustomer, setAccountCustomer] = useState<Record<string, unknown> | null>(null);
@@ -256,7 +321,6 @@ const CheckoutContent = () => {
     photo && isForSale && total > 0 &&
     hasCheckoutSize &&
     customerEmail.trim() && customerPhone.trim() &&
-    paymentMethod === "daraja" &&
     (checkoutMode !== "account" || isLoggedIn)
   );
 
@@ -277,11 +341,13 @@ const CheckoutContent = () => {
         ? accountCustomer.id
         : undefined;
 
+      const paymentMethodValue = paymentMethod === "daraja" ? undefined : paymentMethod;
       const result = await createOrder({
         photo_id: Number(photo.id),
         customer_email: customerEmail.trim(),
         customer_phone: customerPhone.trim(),
         amount: total,
+        payment_method: paymentMethodValue,
         customer_id: accountCustomerId,
         customer_name: accountCustomer ? String(accountCustomer.name ?? "") : undefined,
         size: selectedSize?.label ?? undefined,
@@ -293,20 +359,40 @@ const CheckoutContent = () => {
       });
 
       const orderCreated = result.order_http === 201 || result.message === "Order created" || Boolean(result.order_id);
-      const orderId = typeof result.order_id === "string" ? result.order_id : undefined;
+      const orderId = typeof result.order_id === "string" || typeof result.order_id === "number"
+        ? result.order_id
+        : undefined;
+      const orderIdText = orderId === undefined ? undefined : String(orderId);
       const stkResponse = result.stk_response;
+
+      const redirectUrl = getPaymentRedirectUrl(result);
+
+      if (redirectUrl) {
+        window.location.href = redirectUrl;
+        return;
+      }
+
+      if ((paymentMethod === "paypal" || paymentMethod === "stripe") && orderCreated) {
+        setStatus({
+          kind: "warning",
+          title: "Order created.",
+          body: `Your order was created, but the backend did not return a ${paymentMethod} checkout URL. Please try again or contact support.`,
+          orderId: orderIdText,
+        });
+        return;
+      }
 
       if (orderCreated && stkResponse?.ResponseCode === "0") {
         // Redirect customers to the tracker page which polls the backend for payment status
         if (orderId) {
-          router.push(`/checkout/tracker?order_id=${encodeURIComponent(orderId)}`);
+          router.push(`/checkout/tracker?order_id=${encodeURIComponent(String(orderId))}`);
           return;
         }
-        setStatus({ kind: "success", title: "Order created.", body: "Check your phone to complete payment.", orderId });
+        setStatus({ kind: "success", title: "Order created.", body: "Check your phone to complete payment.", orderId: orderIdText });
         return;
       }
       if (orderCreated) {
-        setStatus({ kind: "warning", title: "Order created.", body: "Your order was created, but the payment prompt could not be started. Please try payment again or contact support.", orderId });
+        setStatus({ kind: "warning", title: "Order created.", body: "Your order was created, but the payment prompt could not be started. Please try payment again or contact support.", orderId: orderIdText });
         return;
       }
       setStatus({ kind: "error", title: "Order request failed.", body: "Please review your checkout details and try again." });
@@ -1072,11 +1158,11 @@ const CheckoutContent = () => {
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
                     {([
+                      ["paypal", "PayPal", "PayPal approval", WalletCards],
                       ["daraja", "Daraja / M-Pesa", "Enabled", Smartphone],
-                      ["card",   "Card",             "Coming soon", CreditCard],
-                      ["paypal", "PayPal",            "Coming soon", WalletCards],
+                      ["stripe", "Stripe", "Card checkout", CreditCard],
                     ] as const).map(([method, label, badge, Icon]) => {
-                      const enabled = method === "daraja";
+                      const enabled = true;
                       return (
                         <button
                           key={method}
