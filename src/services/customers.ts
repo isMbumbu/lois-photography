@@ -113,6 +113,10 @@ export const fetchCustomerOrders = async () => {
     throw new ApiRequestError(message, response.status, data);
   }
 
+  if (Array.isArray(data)) {
+    return { orders: data };
+  }
+
   return data as { orders: Array<Record<string, unknown>> };
 };
 

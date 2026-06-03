@@ -143,12 +143,24 @@ const AccountPage = () => {
                               <p className="text-lg font-serif italic">{String(order.id ?? index)}</p>
                             </div>
                             <div>
-                              <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Status</p>
-                              <p className="text-lg font-serif italic">{String(order.status ?? "Pending")}</p>
+                              <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Photo</p>
+                              <p className="text-lg font-serif italic">{String(order.photo_title ?? order.photo_id ?? "—")}</p>
                             </div>
                             <div>
                               <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Amount</p>
-                              <p className="text-lg font-serif italic">{String(order.amount ?? "—")}</p>
+                              <p className="text-lg font-serif italic">
+                                {String(order.currency ?? "KES")} {String(order.amount ?? "—")}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 mt-5">
+                            <div>
+                              <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Original price</p>
+                              <p className="text-sm text-white/60">{order.photo_price ? `${String(order.currency ?? "KES")} ${String(order.photo_price)}` : "—"}</p>
+                            </div>
+                            <div>
+                              <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Status</p>
+                              <p className="text-sm text-white/60">{String(order.status ?? "Pending")}</p>
                             </div>
                           </div>
                           <p className="text-[11px] text-white/40 tracking-[0.2em] mt-4 pt-4 border-t border-white/10">
