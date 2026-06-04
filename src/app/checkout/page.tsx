@@ -11,7 +11,9 @@ import {
   ChevronLeft,
   CreditCard,
   Loader2,
+  MapPin,
   Smartphone,
+  User,
   WalletCards,
 } from "lucide-react";
 import {
@@ -19,13 +21,16 @@ import {
   createOrder,
   fetchPhoto,
   fetchPhotos,
+  fetchPickupLocations,
   getImageUrl,
 } from "@/services/api";
 import { fetchCurrentCustomer } from "@/services/customers";
+import ScrollSignal from "@/components/ScrollSignal";
 
 type FinishType = "canvas" | "frame";
 type CheckoutMode = "guest" | "account";
 type PaymentMethod = "daraja" | "stripe" | "paypal";
+type DeliveryType = "delivery" | "pickup";
 
 interface PhotoSize {
   key: string;
@@ -58,6 +63,15 @@ interface CheckoutStatus {
   title: string;
   body: string;
   orderId?: string;
+}
+
+interface PickupLocation {
+  id: string | number;
+  name: string;
+  address?: string;
+  city?: string;
+  postal_code?: string;
+  country?: string;
 }
 
 const getStringField = (payload: unknown, keys: string[]) => {
@@ -118,6 +132,22 @@ const getStripeRedirectUrl = (payload: unknown) => (
 const getPaymentRedirectUrl = (payload: unknown) => (
   getStripeRedirectUrl(payload) || getPaypalRedirectUrl(payload)
 );
+
+const getOrderId = (payload: unknown): string | number | undefined => {
+  if (!payload || typeof payload !== "object") return undefined;
+  const record = payload as Record<string, unknown>;
+  const direct = record.order_id ?? record.orderId ?? record.id;
+  if (typeof direct === "string" || typeof direct === "number") return direct;
+
+  const nested = record.order;
+  if (nested && typeof nested === "object") {
+    const nestedRecord = nested as Record<string, unknown>;
+    const nestedId = nestedRecord.order_id ?? nestedRecord.orderId ?? nestedRecord.id;
+    if (typeof nestedId === "string" || typeof nestedId === "number") return nestedId;
+  }
+
+  return undefined;
+};
 
 const parseMoney = (value: string | number | null | undefined) => {
   const amount = Number(value);
@@ -206,8 +236,16 @@ const CheckoutContent = () => {
   const [selectedFinish, setSelectedFinish] = useState<FinishType>("canvas");
   const [checkoutMode, setCheckoutMode] = useState<CheckoutMode>("guest");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("paypal");
+  const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>("delivery");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryCity, setDeliveryCity] = useState("");
+  const [deliveryPostalCode, setDeliveryPostalCode] = useState("");
+  const [deliveryCountry, setDeliveryCountry] = useState("Kenya");
+  const [pickupLocations, setPickupLocations] = useState<PickupLocation[]>([]);
+  const [pickupLocationId, setPickupLocationId] = useState<string>("");
   const [accountCustomer, setAccountCustomer] = useState<Record<string, unknown> | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -267,6 +305,9 @@ const CheckoutContent = () => {
         if (customer?.phone) {
           setCustomerPhone(String(customer.phone ?? ""));
         }
+        if (customer?.name) {
+          setCustomerName(String(customer.name ?? ""));
+        }
 
         setCheckoutMode("account");
       } catch (error) {
@@ -295,6 +336,9 @@ const CheckoutContent = () => {
         if (customer?.phone) {
           setCustomerPhone(String(customer.phone ?? ""));
         }
+        if (customer?.name) {
+          setCustomerName(String(customer.name ?? ""));
+        }
       } catch (error) {
         console.warn("Unable to load account customer on checkout mode switch:", error);
       }
@@ -302,6 +346,21 @@ const CheckoutContent = () => {
 
     loadAccountCustomer();
   }, [checkoutMode, isLoggedIn, accountCustomer]);
+
+  useEffect(() => {
+    const loadPickupLocations = async () => {
+      try {
+        const locations = await fetchPickupLocations() as PickupLocation[];
+        const activeLocations = locations.filter((location) => location && location.id !== undefined && location.name);
+        setPickupLocations(activeLocations);
+        setPickupLocationId((current) => current || (activeLocations[0] ? String(activeLocations[0].id) : ""));
+      } catch (error) {
+        console.warn("Unable to load pickup locations:", error);
+      }
+    };
+
+    loadPickupLocations();
+  }, []);
 
   const currency = photo?.currency || "KES";
   const baseAmount = parseMoney(photo?.price ?? photo?.amount);
@@ -317,10 +376,29 @@ const CheckoutContent = () => {
   const imageUrl = useMemo(() => photo ? getPhotoUrl(photo) : "", [photo]);
   const isForSale = photo ? photo.is_for_sale !== false && photo.is_for_sale !== 0 : false;
   const hasCheckoutSize = !hasSizes || Boolean(selectedSize && hasSizePrice(selectedSize));
+  const selectedPickupLocation = pickupLocations.find((location) => String(location.id) === pickupLocationId) || null;
+  const hasFulfillment = deliveryType === "delivery"
+    ? Boolean(deliveryAddress.trim() && deliveryCity.trim() && deliveryCountry.trim())
+    : Boolean(pickupLocationId && selectedPickupLocation);
+  const checkoutBlocker = (() => {
+    if (!isForSale) return "This work is not currently available for checkout.";
+    if (!hasCheckoutSize) return "Select an available print size.";
+    if (!customerName.trim()) return "Enter the buyer name.";
+    if (!customerEmail.trim()) return "Enter the buyer email.";
+    if (!customerPhone.trim()) return "Enter the buyer phone number.";
+    if (!hasFulfillment) {
+      return deliveryType === "delivery"
+        ? "Enter the delivery address, city, and country."
+        : "Select a pickup location.";
+    }
+    if (checkoutMode === "account" && !isLoggedIn) return "Sign in to use account checkout.";
+    return "";
+  })();
   const canSubmit = Boolean(
     photo && isForSale && total > 0 &&
     hasCheckoutSize &&
-    customerEmail.trim() && customerPhone.trim() &&
+    customerName.trim() && customerEmail.trim() && customerPhone.trim() &&
+    hasFulfillment &&
     (checkoutMode !== "account" || isLoggedIn)
   );
 
@@ -347,9 +425,16 @@ const CheckoutContent = () => {
         customer_email: customerEmail.trim(),
         customer_phone: customerPhone.trim(),
         amount: total,
+        delivery_type: deliveryType,
+        delivery_address: deliveryType === "delivery" ? deliveryAddress.trim() : undefined,
+        delivery_city: deliveryType === "delivery" ? deliveryCity.trim() : undefined,
+        delivery_postal_code: deliveryType === "delivery" ? deliveryPostalCode.trim() || undefined : undefined,
+        delivery_country: deliveryType === "delivery" ? deliveryCountry.trim() : undefined,
+        pickup_location_id: deliveryType === "pickup" ? selectedPickupLocation?.id : undefined,
+        pickup_location_name: deliveryType === "pickup" ? selectedPickupLocation?.name : undefined,
         payment_method: paymentMethodValue,
         customer_id: accountCustomerId,
-        customer_name: accountCustomer ? String(accountCustomer.name ?? "") : undefined,
+        customer_name: customerName.trim(),
         size: selectedSize?.label ?? undefined,
         finish: selectedFinish,
         currency,
@@ -358,12 +443,24 @@ const CheckoutContent = () => {
         account_checkout: checkoutMode === "account",
       });
 
-      const orderCreated = result.order_http === 201 || result.message === "Order created" || Boolean(result.order_id);
-      const orderId = typeof result.order_id === "string" || typeof result.order_id === "number"
-        ? result.order_id
-        : undefined;
+      const orderId = getOrderId(result);
       const orderIdText = orderId === undefined ? undefined : String(orderId);
+      const orderCreated = result.order_http === 201 || result.message === "Order created" || Boolean(orderId);
       const stkResponse = result.stk_response;
+
+      if (orderIdText && typeof window !== "undefined") {
+        window.localStorage.setItem(
+          `order:${orderIdText}:contact`,
+          JSON.stringify({
+            email: customerEmail.trim(),
+            phone: customerPhone.trim(),
+            name: customerName.trim(),
+            paymentMethod,
+            deliveryType,
+            savedAt: new Date().toISOString(),
+          }),
+        );
+      }
 
       const redirectUrl = getPaymentRedirectUrl(result);
 
@@ -451,9 +548,11 @@ const CheckoutContent = () => {
         /* ── Checkout page ──────────────────────────────────────────── */
         .co-page {
           min-height: 100svh;
-          background: var(--bg);
+          background: radial-gradient(circle at top left, rgba(201,169,110,0.16), transparent 24%),
+                      radial-gradient(circle at bottom right, rgba(255,255,255,0.08), transparent 26%),
+                      var(--bg);
           color: var(--text);
-          padding-top: 7rem;
+          padding-top: 6rem;
           font-family: 'DM Sans', system-ui, sans-serif;
         }
 
@@ -469,21 +568,24 @@ const CheckoutContent = () => {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          margin-bottom: 3.5rem;
+          margin-bottom: 3.25rem;
           gap: 1rem;
+          padding-bottom: 1rem;
+          border-bottom: 1px solid rgba(255,255,255,0.08);
         }
         .co-back {
           display: inline-flex;
           align-items: center;
-          gap: 0.5rem;
-          font-size: 0.6rem;
+          gap: 0.75rem;
+          font-size: 0.65rem;
           font-weight: 700;
-          letter-spacing: 0.42em;
+          letter-spacing: 0.46em;
           text-transform: uppercase;
           color: var(--muted);
           text-decoration: none;
-          transition: color 0.2s;
+          transition: color 0.2s, transform 0.2s;
         }
+        .co-back:hover { color: var(--text); transform: translateX(-2px); }
         .co-back:hover { color: var(--text); }
         .co-label {
           font-size: 0.55rem;
@@ -509,10 +611,10 @@ const CheckoutContent = () => {
         .co-img-frame {
           position: relative;
           aspect-ratio: 4/3;
-          background: var(--surface);
+          background: linear-gradient(180deg, #121217, #09090c);
           overflow: hidden;
-          /* Subtle inner border */
-          box-shadow: inset 0 0 0 1px var(--border);
+          border-radius: 20px;
+          box-shadow: 0 30px 80px -50px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(255,255,255,0.08);
         }
         /* Decorative corner accents */
         .co-img-frame::before,
@@ -629,14 +731,17 @@ const CheckoutContent = () => {
           gap: 0.7rem 1rem;
           padding: 1rem 1.1rem;
           border: 1px solid var(--border);
-          background: var(--surface);
+          background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
           cursor: pointer;
           text-align: left;
-          transition: border-color 0.18s, background 0.18s, opacity 0.18s;
+          transition: border-color 0.18s, background 0.18s, transform 0.18s, opacity 0.18s;
+          border-radius: 16px;
+          box-shadow: 0 18px 40px -30px rgba(0,0,0,0.45);
         }
         .size-card:hover:not(:disabled):not(.active) {
           border-color: var(--border-hi);
           background: var(--surface2);
+          transform: translateY(-1px);
         }
         .size-card.active {
           border-color: var(--gold);
@@ -688,12 +793,14 @@ const CheckoutContent = () => {
           flex-direction: column;
           justify-content: space-between;
           min-height: 108px;
-          padding: 1.1rem 1.25rem;
+          padding: 1.15rem 1.3rem;
           border: 1px solid var(--border);
-          background: var(--surface);
+          background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
           cursor: pointer;
-          transition: border-color 0.18s, background 0.18s, color 0.18s;
+          transition: border-color 0.18s, background 0.18s, transform 0.18s, color 0.18s;
           text-align: left;
+          border-radius: 16px;
+          box-shadow: 0 20px 50px -35px rgba(0,0,0,0.5);
         }
         .print-card:hover:not(.active) {
           border-color: var(--border-hi);
@@ -722,12 +829,14 @@ const CheckoutContent = () => {
 
         /* ── Price summary ──────────────────────────────────────────── */
         .price-box {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          padding: 1.4rem 1.5rem;
+          background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+          border: 1px solid rgba(255,255,255,0.08);
+          padding: 1.6rem 1.7rem;
           display: flex;
           flex-direction: column;
-          gap: 0.85rem;
+          gap: 0.95rem;
+          border-radius: 24px;
+          box-shadow: 0 30px 80px -50px rgba(0,0,0,0.75);
         }
         .price-row {
           display: flex;
@@ -763,8 +872,10 @@ const CheckoutContent = () => {
         .mode-toggle {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          border: 1px solid var(--border);
+          border: 1px solid rgba(255,255,255,0.08);
           overflow: hidden;
+          border-radius: 18px;
+          background: rgba(255,255,255,0.03);
         }
         .mode-btn {
           padding: 0.8rem;
@@ -792,16 +903,18 @@ const CheckoutContent = () => {
         }
         .field-input {
           width: 100%;
-          background: var(--surface);
-          border: 1px solid var(--border);
+          background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(255,255,255,0.08);
           color: var(--text);
-          padding: 0.9rem 1rem;
-          font-size: 0.85rem;
+          padding: 1rem 1.1rem;
+          font-size: 0.9rem;
           font-family: inherit;
           outline: none;
-          transition: border-color 0.18s;
-          border-radius: var(--radius);
+          transition: border-color 0.18s, transform 0.18s;
+          border-radius: 16px;
+          box-shadow: inset 0 2px 8px rgba(0,0,0,0.14);
         }
+        .field-input:focus { border-color: rgba(201,169,110,0.28); transform: translateY(-1px); }
         .field-input::placeholder { color: var(--dim); }
         .field-input:focus { border-color: var(--gold-line); }
 
@@ -811,12 +924,19 @@ const CheckoutContent = () => {
           align-items: center;
           justify-content: space-between;
           gap: 1rem;
-          padding: 0.9rem 1.1rem;
-          border: 1px solid var(--border);
-          background: var(--surface);
+          padding: 1rem 1.1rem;
+          border: 1px solid rgba(255,255,255,0.08);
+          background: rgba(255,255,255,0.03);
           cursor: pointer;
-          transition: border-color 0.18s, background 0.18s;
+          transition: border-color 0.18s, background 0.18s, transform 0.18s;
           text-align: left;
+          border-radius: 16px;
+          box-shadow: 0 20px 45px -35px rgba(0,0,0,0.5);
+        }
+        .pay-option:hover:not(:disabled):not(.active) {
+          border-color: rgba(255,255,255,0.16);
+          background: rgba(255,255,255,0.06);
+          transform: translateY(-1px);
         }
         .pay-option:hover:not(:disabled):not(.active) {
           border-color: var(--border-hi);
@@ -847,6 +967,63 @@ const CheckoutContent = () => {
           color: var(--dim);
         }
         .pay-option.active .pay-badge { color: var(--gold); opacity: 0.7; }
+
+        /* ── Fulfillment options ───────────────────────────────────── */
+        .fulfillment-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0.75rem;
+        }
+        .fulfillment-card {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.85rem;
+          min-height: 74px;
+          padding: 1rem;
+          border: 1px solid rgba(255,255,255,0.08);
+          background: rgba(255,255,255,0.03);
+          color: var(--muted);
+          text-align: left;
+          cursor: pointer;
+          transition: border-color 0.18s, background 0.18s, color 0.18s, transform 0.18s;
+          border-radius: 16px;
+        }
+        .fulfillment-card:hover:not(.active) {
+          border-color: rgba(255,255,255,0.16);
+          background: rgba(255,255,255,0.06);
+          transform: translateY(-1px);
+        }
+        .fulfillment-card.active {
+          border-color: var(--gold);
+          background: var(--gold-dim);
+          color: var(--gold);
+        }
+        .fulfillment-card-main {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+        }
+        .fulfillment-title {
+          display: block;
+          font-size: 0.78rem;
+          font-weight: 800;
+          color: var(--text);
+        }
+        .fulfillment-card.active .fulfillment-title { color: var(--gold); }
+        .fulfillment-note {
+          display: block;
+          margin-top: 0.25rem;
+          font-size: 0.62rem;
+          color: var(--muted);
+        }
+        .field-grid {
+          display: grid;
+          gap: 0.85rem;
+        }
+        @media (min-width: 640px) {
+          .field-grid.two { grid-template-columns: 1fr 1fr; }
+        }
 
         /* ── Status banner ──────────────────────────────────────────── */
         .status-banner {
@@ -893,22 +1070,24 @@ const CheckoutContent = () => {
         .submit-btn {
           width: 100%;
           min-height: 3.75rem;
-          background: var(--gold);
+          background: linear-gradient(135deg, #c9a96e, #f9e9b6);
           color: #060608;
           border: none;
           cursor: pointer;
           font-family: inherit;
-          font-size: 0.68rem;
-          font-weight: 800;
+          font-size: 0.75rem;
+          font-weight: 900;
           letter-spacing: 0.52em;
           text-transform: uppercase;
-          transition: opacity 0.18s, transform 0.12s;
+          transition: opacity 0.18s, transform 0.12s, box-shadow 0.18s;
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 0.75rem;
-          border-radius: var(--radius);
+          border-radius: 9999px;
+          box-shadow: 0 24px 60px -28px rgba(201,169,110,0.7);
         }
+        .submit-btn:hover:not(:disabled) { opacity: 0.95; transform: translateY(-1px); box-shadow: 0 30px 70px -30px rgba(201,169,110,0.75); }
         .submit-btn:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
         .submit-btn:active:not(:disabled) { transform: translateY(0); }
         .submit-btn:disabled { opacity: 0.3; cursor: not-allowed; }
@@ -944,6 +1123,7 @@ const CheckoutContent = () => {
       `}</style>
 
       <main className="co-page">
+        <ScrollSignal label="Checkout" />
         <div className="co-inner">
 
           {/* Topbar */}
@@ -1123,6 +1303,19 @@ const CheckoutContent = () => {
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
                     <label className="field">
+                      <span className="field-label">Name</span>
+                      <input
+                        required
+                        type="text"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        placeholder="Full name"
+                        autoComplete="name"
+                        className="field-input"
+                        readOnly={checkoutMode === "account" && isLoggedIn}
+                      />
+                    </label>
+                    <label className="field">
                       <span className="field-label">Email</span>
                       <input
                         required
@@ -1152,9 +1345,120 @@ const CheckoutContent = () => {
                   </div>
                 </section>
 
-                {/* Step 4 — Payment */}
+                {/* Step 4 — Fulfillment */}
                 <section className="co-section">
-                  <StepLabel n="04" title="Payment" />
+                  <StepLabel n="04" title="Delivery" />
+
+                  <div className="fulfillment-grid">
+                    {([
+                      ["delivery", "Delivery", "Ship to address", MapPin],
+                      ["pickup", "Pickup", "Collect in person", User],
+                    ] as const).map(([type, label, note, Icon]) => (
+                      <button
+                        key={type}
+                        type="button"
+                        aria-pressed={deliveryType === type}
+                        onClick={() => setDeliveryType(type)}
+                        className={`fulfillment-card ${deliveryType === type ? "active" : ""}`}
+                      >
+                        <span className="fulfillment-card-main">
+                          <Icon size={17} strokeWidth={1.5} />
+                          <span>
+                            <span className="fulfillment-title">{label}</span>
+                            <span className="fulfillment-note">{note}</span>
+                          </span>
+                        </span>
+                        {deliveryType === type && <Check size={16} strokeWidth={1.6} />}
+                      </button>
+                    ))}
+                  </div>
+
+                  {deliveryType === "delivery" ? (
+                    <div className="field-grid">
+                      <label className="field">
+                        <span className="field-label">Address</span>
+                        <input
+                          required
+                          type="text"
+                          value={deliveryAddress}
+                          onChange={(e) => setDeliveryAddress(e.target.value)}
+                          placeholder="Street, building, or landmark"
+                          autoComplete="shipping street-address"
+                          className="field-input"
+                        />
+                      </label>
+                      <div className="field-grid two">
+                        <label className="field">
+                          <span className="field-label">City</span>
+                          <input
+                            required
+                            type="text"
+                            value={deliveryCity}
+                            onChange={(e) => setDeliveryCity(e.target.value)}
+                            placeholder="Nairobi"
+                            autoComplete="shipping address-level2"
+                            className="field-input"
+                          />
+                        </label>
+                        <label className="field">
+                          <span className="field-label">Postal Code</span>
+                          <input
+                            type="text"
+                            value={deliveryPostalCode}
+                            onChange={(e) => setDeliveryPostalCode(e.target.value)}
+                            placeholder="Optional"
+                            autoComplete="shipping postal-code"
+                            className="field-input"
+                          />
+                        </label>
+                      </div>
+                      <label className="field">
+                        <span className="field-label">Country</span>
+                        <input
+                          required
+                          type="text"
+                          value={deliveryCountry}
+                          onChange={(e) => setDeliveryCountry(e.target.value)}
+                          placeholder="Kenya"
+                          autoComplete="shipping country-name"
+                          className="field-input"
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <div className="field-grid">
+                      <label className="field">
+                        <span className="field-label">Pickup Location</span>
+                        <select
+                          required
+                          value={pickupLocationId}
+                          onChange={(e) => setPickupLocationId(e.target.value)}
+                          className="field-input"
+                        >
+                          {!pickupLocations.length && (
+                            <option value="">No pickup locations available</option>
+                          )}
+                          {pickupLocations.map((location) => (
+                            <option key={String(location.id)} value={String(location.id)}>
+                              {location.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {selectedPickupLocation && (
+                        <p className="warn-note">
+                          {[selectedPickupLocation.address, selectedPickupLocation.city, selectedPickupLocation.country]
+                            .filter(Boolean)
+                            .join(", ") || "Pickup details will be confirmed after payment."}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                {/* Step 5 — Payment */}
+                <section className="co-section">
+                  <StepLabel n="05" title="Payment" />
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
                     {([
@@ -1203,6 +1507,10 @@ const CheckoutContent = () => {
                 )}
 
                 {/* Submit */}
+                {!canSubmit && !loading && photo && (
+                  <p className="warn-note">{checkoutBlocker || "Complete checkout details to continue."}</p>
+                )}
+
                 <button
                   type="submit"
                   disabled={!canSubmit || submitting}

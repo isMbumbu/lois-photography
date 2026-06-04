@@ -7,6 +7,13 @@ export interface CreateOrderPayload {
   customer_email: string;
   customer_phone: string;
   amount: number;
+  delivery_type?: "delivery" | "pickup";
+  delivery_address?: string;
+  delivery_city?: string;
+  delivery_postal_code?: string;
+  delivery_country?: string;
+  pickup_location_id?: number | string;
+  pickup_location_name?: string;
   payment_method?: string;
   customer_id?: number | string;
   customer_name?: string;
@@ -101,7 +108,7 @@ export const fetchPhoto = async (id: string | number) => {
 };
 
 export const createOrder = async (payload: CreateOrderPayload): Promise<OrderResult> => {
-  const response = await fetch(`${API_BASE}/orders`, {
+  const response = await fetch("/api/orders", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -121,6 +128,29 @@ export const createOrder = async (payload: CreateOrderPayload): Promise<OrderRes
     ...data,
     order_http: response.status,
   };
+};
+
+export const fetchPickupLocations = async () => {
+  const response = await fetch("/api/pickup-locations", {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+    },
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message = data?.message || data?.error || `Pickup locations request failed: ${response.status}`;
+    throw new ApiRequestError(message, response.status, data);
+  }
+
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.locations)) return data.locations;
+  if (Array.isArray(data?.pickup_locations)) return data.pickup_locations;
+  if (Array.isArray(data?.data)) return data.data;
+  return [];
 };
 
 

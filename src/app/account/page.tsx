@@ -1,19 +1,44 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fetchCurrentCustomer, fetchCustomerOrders, clearAuthToken } from "@/services/customers";
-import { ApiRequestError } from "@/services/api";
-import { LogOut } from "lucide-react";
+import { fetchPhoto, getImageUrl, ApiRequestError } from "@/services/api";
+import { ArrowUpRight, LogOut, Trash2 } from "lucide-react";
+import ScrollSignal from "@/components/ScrollSignal";
+
+const getOrderRecord = (order: Record<string, unknown>) => (
+  order.order && typeof order.order === "object"
+    ? { ...order, ...(order.order as Record<string, unknown>) }
+    : order
+);
+
+const getOrderValue = (order: Record<string, unknown>, keys: string[]) => {
+  const record = getOrderRecord(order);
+  for (const key of keys) {
+    const value = record[key];
+    if (value !== null && value !== undefined && value !== "") return value;
+  }
+  return undefined;
+};
+
+const formatOrderDate = (value: unknown) => {
+  if (typeof value !== "string" && typeof value !== "number") return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+};
 
 const AccountPage = () => {
   const router = useRouter();
   const [customer, setCustomer] = useState<Record<string, unknown> | null>(null);
   const [orders, setOrders] = useState<Array<Record<string, unknown>>>([]);
+  const [orderImages, setOrderImages] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<{ kind: "success" | "error" | "info"; message: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loggedOut, setLoggedOut] = useState(false);
+  const [cancelingOrderId, setCancelingOrderId] = useState<string | number | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -23,7 +48,48 @@ const AccountPage = () => {
         const customerResult = await fetchCurrentCustomer();
         setCustomer(customerResult.customer || null);
         const orderResult = await fetchCustomerOrders();
-        setOrders(Array.isArray(orderResult.orders) ? orderResult.orders : []);
+        const fetchedOrders = Array.isArray(orderResult.orders) ? orderResult.orders : [];
+        setOrders(fetchedOrders);
+
+        const missingPhotoIds = Array.from(new Set(
+          fetchedOrders
+            .map((order) => getOrderValue(order, ["photo_id", "photoId"]))
+            .filter(Boolean)
+            .filter((id) => {
+              if (!id) return false;
+              const key = String(id);
+              return !(
+                fetchedOrders.some((order) =>
+                  String(getOrderValue(order, ["photo_id", "photoId"])) === key &&
+                  getOrderValue(order, ["photo_url", "image_url", "photo_image_url", "imageUrl"])
+                )
+              );
+            })
+            .map((id) => String(id)),
+        ));
+
+        if (missingPhotoIds.length) {
+          const images: Record<string, string> = {};
+          await Promise.all(missingPhotoIds.map(async (photoId) => {
+            try {
+              const photoPayload = await fetchPhoto(photoId) as Record<string, unknown>;
+              const photo = getOrderRecord(photoPayload);
+              const rawImage =
+                typeof photo?.url === "string" ? photo.url :
+                typeof photo?.src === "string" ? photo.src :
+                typeof photo?.image_url === "string" ? photo.image_url :
+                "";
+              if (rawImage) {
+                images[photoId] = rawImage.startsWith("http")
+                  ? rawImage
+                  : getImageUrl(rawImage);
+              }
+            } catch {
+              // ignore fetch failures for missing photo images
+            }
+          }));
+          setOrderImages(images);
+        }
       } catch (error) {
         const message = error instanceof ApiRequestError
           ? error.message
@@ -50,6 +116,21 @@ const AccountPage = () => {
     load();
   }, [router]);
 
+  const resolveOrderId = (order: Record<string, unknown>): string | number | undefined => {
+    const record = getOrderRecord(order);
+
+    const maybeId = record.id;
+    if (typeof maybeId === "string" || typeof maybeId === "number") return maybeId;
+
+    const maybeOrderId = record.order_id;
+    if (typeof maybeOrderId === "string" || typeof maybeOrderId === "number") return maybeOrderId;
+
+    const maybeOrderIdAlt = record.orderId;
+    if (typeof maybeOrderIdAlt === "string" || typeof maybeOrderIdAlt === "number") return maybeOrderIdAlt;
+
+    return undefined;
+  };
+
   const handleLogout = () => {
     clearAuthToken();
     setCustomer(null);
@@ -57,19 +138,63 @@ const AccountPage = () => {
     setLoggedOut(true);
   };
 
+  const handleCancelOrder = async (orderId: string | number | undefined) => {
+    if (!orderId) return;
+    setCancelingOrderId(orderId);
+    setStatus(null);
+
+    try {
+      const token = typeof window !== "undefined" ? window.localStorage.getItem("authToken") : null;
+      const response = await fetch(`/api/orders/${encodeURIComponent(String(orderId))}/cancel`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ order_id: orderId }),
+      });
+
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = data?.message || data?.error || `Cancel failed: ${response.status}`;
+        throw new Error(message);
+      }
+
+      setOrders((currentOrders) =>
+        currentOrders.map((order) => {
+          const currentOrderId = resolveOrderId(order);
+          return String(currentOrderId) === String(orderId)
+            ? {
+                ...order,
+                status: "cancelled",
+                ...(data?.order && typeof data.order === "object" ? data.order : {}),
+              }
+            : order;
+        }),
+      );
+
+      setStatus({ kind: "success", message: `Order ${orderId} cancelled successfully.` });
+    } catch (error) {
+      setStatus({ kind: "error", message: error instanceof Error ? error.message : "Unable to cancel order." });
+    } finally {
+      setCancelingOrderId(null);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-[#050505] text-white selection:bg-white selection:text-black flex flex-col justify-between relative overflow-hidden">
+      <ScrollSignal label="Account" />
       <div className="h-24 md:h-32 w-full shrink-0" />
 
       <div className="max-w-6xl w-full mx-auto px-6 md:px-12 z-10 flex-grow flex flex-col justify-center">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 lg:gap-4">
-          <div className="lg:col-span-4 space-y-8">
+          <div className="lg:col-span-4 space-y-8 border border-white/10 bg-slate-950/70 p-10 shadow-[0_40px_120px_-70px_rgba(0,0,0,0.8)]">
             <div className="space-y-4">
-              <span className="text-[10px] font-black tracking-[0.6em] text-white/30 uppercase block">Account // Profile</span>
-              <h1 className="font-serif text-7xl md:text-8xl italic tracking-tighter leading-[0.8] block">My Account</h1>
+              <span className="text-[10px] font-black tracking-[0.6em] text-white/40 uppercase block">Account // Profile</span>
+              <h1 className="font-serif text-6xl md:text-7xl italic tracking-tight leading-[0.88] block">My Account</h1>
             </div>
-            <div className="h-px w-12 bg-white/20" />
-            <p className="text-[9px] leading-relaxed uppercase tracking-[0.4em] text-white/40 max-w-[240px]">Manage your customer profile and view your order collection history.</p>
+            <div className="h-px w-16 bg-white/10" />
+            <p className="text-[10px] leading-relaxed uppercase tracking-[0.35em] text-white/50 max-w-[260px]">Manage your customer profile and view your order collection history.</p>
           </div>
 
           <div className="lg:col-span-8 space-y-12 lg:pl-20">
@@ -135,39 +260,117 @@ const AccountPage = () => {
                   </div>
                   {orders.length ? (
                     <div className="space-y-4">
-                      {orders.map((order, index) => (
-                        <div key={String(order.id ?? index)} className="rounded-lg border border-white/10 bg-white/[0.02] p-6 hover:bg-white/[0.05] transition-all">
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-8">
-                            <div>
-                              <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Order ID</p>
-                              <p className="text-lg font-serif italic">{String(order.id ?? index)}</p>
+                      {orders.map((order, index) => {
+                        const record = getOrderRecord(order);
+                        const photoId = getOrderValue(record, ["photo_id", "photoId"]);
+                        const orderId = resolveOrderId(order);
+                        const photoTitle = String(getOrderValue(record, ["photo_title", "title", "photoTitle"]) ?? photoId ?? "Untitled work");
+                        const photoImageRaw = String(
+                          getOrderValue(record, ["photo_url", "image_url", "photo_image_url", "imageUrl"]) || orderImages[String(photoId)] || ""
+                        );
+                        const photoImage = photoImageRaw
+                          ? photoImageRaw.startsWith("http")
+                            ? photoImageRaw
+                            : getImageUrl(photoImageRaw)
+                          : null;
+                        const href = orderId
+                          ? `/checkout/tracker?order_id=${encodeURIComponent(String(orderId))}`
+                          : "/account";
+
+                        const orderStatus = String(getOrderValue(record, ["status", "payment_status"]) ?? "pending").toLowerCase();
+                        const cancelable = ["pending", "failed", "created"].includes(orderStatus);
+                        return (
+                          <div
+                            key={String(orderId ?? index)}
+                            className="group block border border-white/10 bg-slate-950/70 p-0 shadow-[0_30px_80px_-45px_rgba(0,0,0,0.7)] transition-transform duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-slate-900/95"
+                            onClick={() => {
+                              if (orderId) {
+                                router.push(href);
+                              }
+                            }}
+                          >
+                            <div className="flex items-start justify-between gap-4 border-b border-white/10 p-5">
+                              <div className="text-sm uppercase tracking-[0.35em] text-white/50">Order #{String(orderId ?? index)}</div>
+                              <span className="inline-flex items-center gap-2 border border-white/10 bg-black/40 px-3 py-2 text-[11px] uppercase tracking-[0.35em] text-white/70">
+                                <ArrowUpRight size={14} />
+                                Track
+                              </span>
                             </div>
-                            <div>
-                              <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Photo</p>
-                              <p className="text-lg font-serif italic">{String(order.photo_title ?? order.photo_id ?? "—")}</p>
-                            </div>
-                            <div>
-                              <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Amount</p>
-                              <p className="text-lg font-serif italic">
-                                {String(order.currency ?? "KES")} {String(order.amount ?? "—")}
-                              </p>
+                            <div className="flex flex-col md:flex-row gap-4 p-6">
+                              <div className="relative h-44 w-full overflow-hidden bg-slate-900/90 md:h-40 md:w-40">
+                                {photoImage ? (
+                                  <Image
+                                    src={photoImage}
+                                    alt={photoTitle}
+                                    fill
+                                    sizes="(max-width: 768px) 100vw, 160px"
+                                    className="object-cover transition duration-300 group-hover:scale-[1.02]"
+                                    unoptimized
+                                  />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center bg-white/5 text-[11px] uppercase tracking-[0.4em] text-white/40">
+                                    No image
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="flex-1 space-y-4">
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  <div>
+                                    <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Photo</p>
+                                    <p className="text-lg font-serif italic">{photoTitle}</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Order ID</p>
+                                    <p className="text-lg font-serif italic">{String(orderId ?? index)}</p>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  <div>
+                                    <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Amount</p>
+                                    <p className="text-lg font-serif italic">{String(getOrderValue(record, ["currency"]) ?? "KES")} {String(getOrderValue(record, ["amount", "total"]) ?? "—")}</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Status</p>
+                                    <p className="text-lg font-serif italic capitalize">{orderStatus}</p>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  <div>
+                                    <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Original price</p>
+                                    <p className="text-sm text-white/60">{getOrderValue(record, ["photo_price"]) ? `${String(getOrderValue(record, ["currency"]) ?? "KES")} ${String(getOrderValue(record, ["photo_price"]))}` : "—"}</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Created</p>
+                                    <p className="text-sm text-white/60">{formatOrderDate(getOrderValue(record, ["created_at", "createdAt"]))}</p>
+                                  </div>
+                                </div>
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                  <div className="text-[10px] uppercase tracking-[0.35em] font-bold text-white/50">
+                                    View order status →
+                                  </div>
+                                  {cancelable && (
+                                    <button
+                                      type="button"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        handleCancelOrder(orderId as string | number | undefined);
+                                      }}
+                                      disabled={Boolean(cancelingOrderId === orderId)}
+                                      className="inline-flex items-center gap-2 border border-white/10 bg-black/30 px-3 py-2 text-[11px] uppercase tracking-[0.35em] text-white/75 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                                    >
+                                      <Trash2 size={14} />
+                                      Cancel order
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
                             </div>
                           </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 mt-5">
-                            <div>
-                              <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Original price</p>
-                              <p className="text-sm text-white/60">{order.photo_price ? `${String(order.currency ?? "KES")} ${String(order.photo_price)}` : "—"}</p>
-                            </div>
-                            <div>
-                              <p className="text-[9px] uppercase tracking-[0.4em] text-white/40 font-bold mb-2">Status</p>
-                              <p className="text-sm text-white/60">{String(order.status ?? "Pending")}</p>
-                            </div>
-                          </div>
-                          <p className="text-[11px] text-white/40 tracking-[0.2em] mt-4 pt-4 border-t border-white/10">
-                            Created {String(order.created_at ?? "—")}
-                          </p>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="text-sm text-white/60">No orders found yet. Create your first order and return here to track progress.</p>

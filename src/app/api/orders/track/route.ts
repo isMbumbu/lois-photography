@@ -26,11 +26,10 @@ export async function GET(request: NextRequest) {
     const data = await upstream.json().catch(() => null);
 
     return NextResponse.json(data, { status: upstream.status });
-  } catch (_e) {
+  } catch {
     return NextResponse.json(
       { message: "Failed to load tracking" },
       { status: 500 },
     );
   }
 }
-

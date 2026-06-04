@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Check, Loader2, Truck, RefreshCw, AlertTriangle } from "lucide-react";
 
 import { ApiRequestError } from "@/services/api";
+import ScrollSignal from "@/components/ScrollSignal";
 
 type TrackerStatus = "pending" | "paid" | "failed" | "unknown";
 
@@ -15,7 +16,7 @@ type PaymentTx = {
   order_id?: number | string;
   receipt_number?: string;
   result_code?: string | number;
-  raw_response?: any;
+  raw_response?: unknown;
   created_at?: string;
 };
 
@@ -43,6 +44,11 @@ type TrackResponse = {
   };
 };
 
+type StoredOrderContact = {
+  email?: string;
+  phone?: string;
+};
+
 const statusToUI = (s?: string | null): { label: string; kind: "success" | "warning" | "error" | "neutral" } => {
   switch (String(s || "").toLowerCase()) {
     case "paid":
@@ -57,12 +63,95 @@ const statusToUI = (s?: string | null): { label: string; kind: "success" | "warn
 };
 
 export default function CheckoutTrackerPage() {
-  return <CheckoutTrackerInner />;
+  return (
+    <Suspense fallback={<div className="min-h-[100svh] bg-[#060608]" />}>
+      <CheckoutTrackerInner />
+    </Suspense>
+  );
 }
+
+const readStoredOrderContact = (orderId: string | null): StoredOrderContact => {
+  if (!orderId || typeof window === "undefined") return {};
+
+  try {
+    const raw = window.localStorage.getItem(`order:${orderId}:contact`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as StoredOrderContact;
+    return {
+      email: typeof parsed.email === "string" ? parsed.email : undefined,
+      phone: typeof parsed.phone === "string" ? parsed.phone : undefined,
+    };
+  } catch {
+    return {};
+  }
+};
+
+const normalizeTrackResponse = (payload: unknown): TrackResponse => {
+  if (!payload || typeof payload !== "object") return {};
+  const record = payload as Record<string, unknown>;
+
+  if (record.order || record.payment_transactions || record.tracking) {
+    return payload as TrackResponse;
+  }
+
+  return {
+    order: {
+      id: record.id as string | number | undefined,
+      status: record.status as string | undefined,
+      created_at: record.created_at as string | undefined,
+      updated_at: record.updated_at as string | undefined,
+      photo_id: record.photo_id as string | number | undefined,
+      amount: record.amount as number | undefined,
+      customer_email: record.customer_email as string | undefined,
+      customer_phone: record.customer_phone as string | undefined,
+    },
+  };
+};
+
+const fetchOrderSnapshot = async (
+  orderId: string,
+  email?: string | null,
+  phone?: string | null,
+) => {
+  const token = typeof window !== "undefined" ? window.localStorage.getItem("authToken") : null;
+  const params = new URLSearchParams();
+  if (email) params.set("email", email);
+  if (phone) params.set("phone", phone);
+  const query = params.toString() ? `?${params.toString()}` : "";
+  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+
+  const trackingRes = await fetch(`/api/orders/${encodeURIComponent(orderId)}/tracking${query}`, {
+    headers,
+  });
+
+  if (trackingRes.ok) {
+    return normalizeTrackResponse(await trackingRes.json());
+  }
+
+  const trackingBody = await trackingRes.json().catch(() => null);
+
+  const statusRes = await fetch(`/api/orders/${encodeURIComponent(orderId)}/status${query}`, {
+    headers,
+  });
+
+  if (!statusRes.ok) {
+    const statusBody = await statusRes.json().catch(() => null);
+    throw new ApiRequestError(
+      statusBody?.message || statusBody?.error || trackingBody?.message || "Failed to load tracking",
+      statusRes.status,
+      statusBody,
+    );
+  }
+
+  return normalizeTrackResponse(await statusRes.json());
+};
 
 const CheckoutTrackerInner = () => {
   const searchParams = useSearchParams();
   const orderId = searchParams.get("order_id");
+  const queryEmail = searchParams.get("email");
+  const queryPhone = searchParams.get("phone");
+  const storedContact = useMemo(() => readStoredOrderContact(orderId), [orderId]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,15 +171,14 @@ const CheckoutTrackerInner = () => {
 
       try {
         setError(null);
-        const res = await fetch(`/api/orders/track?order_id=${encodeURIComponent(orderId)}`);
-        if (!res.ok) {
-          const body = await res.json().catch(() => null);
-          throw new ApiRequestError(body?.message || "Failed to load tracking", res.status, body);
-        }
-        const json = (await res.json()) as TrackResponse;
+        const json = await fetchOrderSnapshot(
+          orderId,
+          queryEmail || storedContact.email,
+          queryPhone || storedContact.phone,
+        );
         if (!alive) return;
         setData(json);
-      } catch (e: any) {
+      } catch (e: unknown) {
         if (!alive) return;
         const msg = e instanceof Error ? e.message : "Failed to load tracking";
         setError(msg);
@@ -111,7 +199,7 @@ const CheckoutTrackerInner = () => {
       alive = false;
       window.clearInterval(interval);
     };
-  }, [orderId]);
+  }, [orderId, queryEmail, queryPhone, storedContact.email, storedContact.phone]);
 
   useEffect(() => {
     if (loading) return;
@@ -123,9 +211,11 @@ const CheckoutTrackerInner = () => {
     let alive = true;
     const run = async () => {
       try {
-        const res = await fetch(`/api/orders/track?order_id=${encodeURIComponent(orderId)}`);
-        if (!res.ok) return;
-        const json = (await res.json()) as TrackResponse;
+        const json = await fetchOrderSnapshot(
+          orderId,
+          queryEmail || storedContact.email,
+          queryPhone || storedContact.phone,
+        );
         if (!alive) return;
         setData(json);
       } catch {
@@ -145,6 +235,7 @@ const CheckoutTrackerInner = () => {
 
   return (
     <div className="min-h-[100svh] bg-[#060608] text-[#f0f0f4]">
+      <ScrollSignal label="Track" />
       <style jsx>{`
         .wrap { padding: 7rem 1.5rem 5rem; max-width: 980px; margin: 0 auto; }
         .card { border: 1px solid rgba(255,255,255,0.08); background: rgba(13,13,16,0.88); border-radius: 2px; }
@@ -246,7 +337,7 @@ const CheckoutTrackerInner = () => {
                     <div className="tlAt">{updatedAt ? new Date(updatedAt).toLocaleString() : "—"}</div>
                   </div>
                   <div className="muted" style={{ marginTop: 8, lineHeight: 1.6 }}>
-                    Once payment confirms, we'll publish the next stage.
+                    Once payment confirms, we&apos;ll publish the next stage.
                   </div>
                 </div>
               )}
@@ -324,4 +415,3 @@ const CheckoutTrackerInner = () => {
     </div>
   );
 }
-
