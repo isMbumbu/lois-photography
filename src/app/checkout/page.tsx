@@ -427,7 +427,7 @@ const CheckoutContent = () => {
     const loadUsdRate = async () => {
       try {
         const response = await fetch(
-          "https://api.exchangerate.host/latest?base=KES&symbols=USD",
+          "https://open.er-api.com/v6/latest/KES",
           { signal: controller.signal },
         );
 
@@ -446,8 +446,14 @@ const CheckoutContent = () => {
         setLiveUsdRateError(null);
       } catch (error) {
         console.warn("Unable to load live KES → USD rate:", error);
-        setLiveUsdRate(null);
-        setLiveUsdRateError(error instanceof Error ? error.message : String(error));
+        const fallbackRate = Number(process.env.NEXT_PUBLIC_KES_TO_USD_RATE || process.env.NEXT_PUBLIC_PAYPAL_KES_TO_USD_RATE || "");
+        if (Number.isFinite(fallbackRate) && fallbackRate > 0) {
+          setLiveUsdRate(fallbackRate);
+          setLiveUsdRateError(null);
+        } else {
+          setLiveUsdRate(null);
+          setLiveUsdRateError(error instanceof Error ? error.message : String(error));
+        }
       }
     };
 

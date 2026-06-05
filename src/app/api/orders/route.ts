@@ -72,7 +72,7 @@ const getOnlinePayPalConversionRate = async (sourceCurrency: string, targetCurre
   if (sourceCurrency !== "KES" || targetCurrency !== "USD") return null;
 
   const response = await fetch(
-    `https://api.exchangerate.host/latest?base=${encodeURIComponent(sourceCurrency)}&symbols=${encodeURIComponent(targetCurrency)}`,
+    `https://open.er-api.com/v6/latest/${encodeURIComponent(sourceCurrency)}`,
   );
 
   if (!response.ok) {
