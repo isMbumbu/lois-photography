@@ -184,6 +184,32 @@ const formatMoney = (amount: number, currency: string) => (
   })}`
 );
 
+const PAYPAL_SUPPORTED_CURRENCIES = new Set([
+  "AUD",
+  "BRL",
+  "CAD",
+  "CHF",
+  "CZK",
+  "DKK",
+  "EUR",
+  "GBP",
+  "HKD",
+  "HUF",
+  "ILS",
+  "JPY",
+  "MXN",
+  "MYR",
+  "NOK",
+  "NZD",
+  "PHP",
+  "PLN",
+  "SEK",
+  "SGD",
+  "THB",
+  "TWD",
+  "USD",
+]);
+
 const getPhotoUrl = (photo: CheckoutPhoto) => (
   photo.url || photo.src || getImageUrl(photo.image_url || "")
 );
@@ -377,6 +403,8 @@ const CheckoutContent = () => {
   }, []);
 
   const currency = photo?.currency || "KES";
+  const paypalCurrency = (process.env.NEXT_PUBLIC_PAYPAL_CURRENCY || "USD").toUpperCase();
+  const paypalNeedsConversion = paymentMethod === "paypal" && !PAYPAL_SUPPORTED_CURRENCIES.has(currency.toUpperCase());
   const baseAmount = parseMoney(photo?.price ?? photo?.amount);
   const sizes = useMemo(() => photo?.sizes || [], [photo?.sizes]);
   const hasSizes = sizes.length > 0;
@@ -1476,7 +1504,7 @@ const CheckoutContent = () => {
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
                     {([
-                      ["paypal", "PayPal", "PayPal approval", WalletCards],
+                      ["paypal", "PayPal", paypalNeedsConversion ? paypalCurrency : "PayPal approval", WalletCards],
                       ["daraja", "Daraja / M-Pesa", "Enabled", Smartphone],
                       ["stripe", "Stripe", "Card checkout", CreditCard],
                     ] as const).map(([method, label, badge, Icon]) => {
@@ -1498,6 +1526,11 @@ const CheckoutContent = () => {
                       );
                     })}
                   </div>
+                  {paypalNeedsConversion && (
+                    <p className="warn-note">
+                      PayPal checkout will be created in {paypalCurrency}; your order summary remains priced in {currency}.
+                    </p>
+                  )}
                 </section>
 
                 {/* Status */}

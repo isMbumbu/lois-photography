@@ -120,7 +120,7 @@ export const createOrder = async (payload: CreateOrderPayload): Promise<OrderRes
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const message = data?.message || data?.error || `Order request failed: ${response.status}`;
+    const message = data?.error || data?.message || `Order request failed: ${response.status}`;
     throw new ApiRequestError(message, response.status, data);
   }
 
