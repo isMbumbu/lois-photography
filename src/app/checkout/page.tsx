@@ -184,6 +184,34 @@ const formatMoney = (amount: number, currency: string) => (
   })}`
 );
 
+const KES_TO_USD_RATE = Number(process.env.NEXT_PUBLIC_KES_TO_USD_RATE || "0.008");
+
+const getExchangeRate = (from: string, to: string) => {
+  const source = from.trim().toUpperCase();
+  const target = to.trim().toUpperCase();
+
+  if (source === "KES" && target === "USD") {
+    return Number.isFinite(KES_TO_USD_RATE) && KES_TO_USD_RATE > 0 ? KES_TO_USD_RATE : null;
+  }
+
+  return null;
+};
+
+const convertCurrency = (amount: number, from: string, to: string) => {
+  const rate = getExchangeRate(from, to);
+  return rate ? Number((amount * rate).toFixed(2)) : null;
+};
+
+const formatConvertedMoney = (amount: number, from: string, to: string) => {
+  const converted = convertCurrency(amount, from, to);
+  return converted !== null
+    ? `${to} ${converted.toLocaleString(undefined, {
+      maximumFractionDigits: 2,
+      minimumFractionDigits: 2,
+    })}`
+    : "";
+};
+
 const PAYPAL_SUPPORTED_CURRENCIES = new Set([
   "AUD",
   "BRL",
@@ -415,6 +443,8 @@ const CheckoutContent = () => {
   const frameExtra = parseMoney(photo?.frame_price);
   const finishPrice = selectedFinish === "canvas" ? canvasExtra : frameExtra;
   const total = baseAmount + selectedSizePrice + finishPrice;
+  const shouldShowConvertedTotal = currency.toUpperCase() === "KES" && (paymentMethod === "paypal" || paymentMethod === "stripe");
+  const convertedTotalUsd = shouldShowConvertedTotal ? convertCurrency(total, currency, "USD") : null;
   const imageUrl = useMemo(() => photo ? getPhotoUrl(photo) : "", [photo]);
   const isForSale = photo ? photo.is_for_sale !== false && photo.is_for_sale !== 0 : false;
   const hasCheckoutSize = !hasSizes || Boolean(selectedSize && hasSizePrice(selectedSize));
@@ -1297,6 +1327,12 @@ const CheckoutContent = () => {
                     <span className="price-total-label">Total</span>
                     <span className="price-total-amount">{formatMoney(total, currency)}</span>
                   </div>
+                  {shouldShowConvertedTotal && convertedTotalUsd !== null && (
+                    <div className="price-row" style={{ justifyContent: "space-between", color: "var(--muted)", fontSize: "0.78rem" }}>
+                      <span>Estimated USD</span>
+                      <span>{formatConvertedMoney(total, currency, "USD")}</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Step 3 — Customer */}
@@ -1529,6 +1565,9 @@ const CheckoutContent = () => {
                   {paypalNeedsConversion && (
                     <p className="warn-note">
                       PayPal checkout will be created in {paypalCurrency}; your order summary remains priced in {currency}.
+                      {currency.toUpperCase() === "KES" && convertedTotalUsd !== null ? (
+                        <> Estimated PayPal total: {formatConvertedMoney(total, currency, paypalCurrency)}.</>
+                      ) : null}
                     </p>
                   )}
                 </section>
