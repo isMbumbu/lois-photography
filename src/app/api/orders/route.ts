@@ -68,24 +68,55 @@ const hasPayPalCheckoutReference = (payload: unknown) => {
   return false;
 };
 
-const getPayPalCurrencyConversion = (currency: string) => {
+const getOnlinePayPalConversionRate = async (sourceCurrency: string, targetCurrency: string) => {
+  if (sourceCurrency !== "KES" || targetCurrency !== "USD") return null;
+
+  const response = await fetch(
+    `https://api.exchangerate.host/latest?base=${encodeURIComponent(sourceCurrency)}&symbols=${encodeURIComponent(targetCurrency)}`,
+  );
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch live conversion rate: ${response.status}`);
+  }
+
+  const data = await response.json();
+  const rate = Number(data?.rates?.[targetCurrency]);
+
+  if (!Number.isFinite(rate) || rate <= 0) {
+    throw new Error("Invalid live conversion rate response.");
+  }
+
+  return rate;
+};
+
+const getPayPalCurrencyConversion = async (currency: string) => {
   const targetCurrency = (process.env.PAYPAL_CURRENCY || process.env.NEXT_PUBLIC_PAYPAL_CURRENCY || "USD").toUpperCase();
   const sourceCurrency = currency.toUpperCase();
   const rateKey = `PAYPAL_${sourceCurrency}_TO_${targetCurrency}_RATE`;
-  const rate = Number(process.env[rateKey] || process.env.PAYPAL_CURRENCY_CONVERSION_RATE || "");
+  const fallbackRate = Number(process.env[rateKey] || process.env.PAYPAL_CURRENCY_CONVERSION_RATE || "");
 
   if (!PAYPAL_SUPPORTED_CURRENCIES.has(targetCurrency)) {
     return { error: `Configured PayPal currency ${targetCurrency} is not supported.` };
   }
 
-  if (!Number.isFinite(rate) || rate <= 0) {
+  let rate: number | null = null;
+  try {
+    rate = await getOnlinePayPalConversionRate(sourceCurrency, targetCurrency);
+  } catch (error) {
+    console.warn("Live PayPal conversion fetch failed:", error);
+    if (Number.isFinite(fallbackRate) && fallbackRate > 0) {
+      rate = fallbackRate;
+    }
+  }
+
+  if (!Number.isFinite(rate) || rate === null || rate <= 0) {
     return { error: `PayPal does not support ${sourceCurrency}. Configure ${rateKey} to convert checkout totals to ${targetCurrency}.` };
   }
 
   return { rate, targetCurrency };
 };
 
-const prepareOrderPayload = (body: Record<string, unknown>) => {
+const prepareOrderPayload = async (body: Record<string, unknown>) => {
   const paymentMethod = typeof body.payment_method === "string" ? body.payment_method.toLowerCase() : "";
   const currency = typeof body.currency === "string" && body.currency.trim() ? body.currency.trim().toUpperCase() : "KES";
 
@@ -93,7 +124,7 @@ const prepareOrderPayload = (body: Record<string, unknown>) => {
     return { payload: body };
   }
 
-  const conversion = getPayPalCurrencyConversion(currency);
+  const conversion = await getPayPalCurrencyConversion(currency);
   if ("error" in conversion) return { error: conversion.error };
 
   const amount = Number(body.amount);
@@ -129,7 +160,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const prepared = prepareOrderPayload(body as Record<string, unknown>);
+    const prepared = await prepareOrderPayload(body as Record<string, unknown>);
     if ("error" in prepared) {
       return NextResponse.json(
         { error: prepared.error },

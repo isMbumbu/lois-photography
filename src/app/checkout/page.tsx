@@ -184,33 +184,12 @@ const formatMoney = (amount: number, currency: string) => (
   })}`
 );
 
-const KES_TO_USD_RATE = Number(process.env.NEXT_PUBLIC_KES_TO_USD_RATE || "0.008");
-
-const getExchangeRate = (from: string, to: string) => {
-  const source = from.trim().toUpperCase();
-  const target = to.trim().toUpperCase();
-
-  if (source === "KES" && target === "USD") {
-    return Number.isFinite(KES_TO_USD_RATE) && KES_TO_USD_RATE > 0 ? KES_TO_USD_RATE : null;
-  }
-
-  return null;
-};
-
-const convertCurrency = (amount: number, from: string, to: string) => {
-  const rate = getExchangeRate(from, to);
-  return rate ? Number((amount * rate).toFixed(2)) : null;
-};
-
-const formatConvertedMoney = (amount: number, from: string, to: string) => {
-  const converted = convertCurrency(amount, from, to);
-  return converted !== null
-    ? `${to} ${converted.toLocaleString(undefined, {
-      maximumFractionDigits: 2,
-      minimumFractionDigits: 2,
-    })}`
-    : "";
-};
+const formatUsdAmount = (amount: number) => (
+  `USD ${amount.toLocaleString(undefined, {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 2,
+  })}`
+);
 
 const PAYPAL_SUPPORTED_CURRENCIES = new Set([
   "AUD",
@@ -318,6 +297,8 @@ const CheckoutContent = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<CheckoutStatus | null>(null);
+  const [liveUsdRate, setLiveUsdRate] = useState<number | null>(null);
+  const [liveUsdRateError, setLiveUsdRateError] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -352,6 +333,7 @@ const CheckoutContent = () => {
     };
     loadPhoto();
   }, [photoId]);
+
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -433,6 +415,47 @@ const CheckoutContent = () => {
   const currency = photo?.currency || "KES";
   const paypalCurrency = (process.env.NEXT_PUBLIC_PAYPAL_CURRENCY || "USD").toUpperCase();
   const paypalNeedsConversion = paymentMethod === "paypal" && !PAYPAL_SUPPORTED_CURRENCIES.has(currency.toUpperCase());
+
+  useEffect(() => {
+    if (currency.toUpperCase() !== "KES" || (paymentMethod !== "paypal" && paymentMethod !== "stripe")) {
+      setLiveUsdRate(null);
+      setLiveUsdRateError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const loadUsdRate = async () => {
+      try {
+        const response = await fetch(
+          "https://api.exchangerate.host/latest?base=KES&symbols=USD",
+          { signal: controller.signal },
+        );
+
+        if (!response.ok) {
+          throw new Error(`Failed to fetch live USD rate: ${response.status}`);
+        }
+
+        const data = await response.json();
+        const rate = Number(data?.rates?.USD);
+
+        if (!Number.isFinite(rate) || rate <= 0) {
+          throw new Error("Live USD rate response is invalid.");
+        }
+
+        setLiveUsdRate(rate);
+        setLiveUsdRateError(null);
+      } catch (error) {
+        console.warn("Unable to load live KES → USD rate:", error);
+        setLiveUsdRate(null);
+        setLiveUsdRateError(error instanceof Error ? error.message : String(error));
+      }
+    };
+
+    loadUsdRate();
+
+    return () => controller.abort();
+  }, [currency, paymentMethod]);
+
   const baseAmount = parseMoney(photo?.price ?? photo?.amount);
   const sizes = useMemo(() => photo?.sizes || [], [photo?.sizes]);
   const hasSizes = sizes.length > 0;
@@ -444,7 +467,9 @@ const CheckoutContent = () => {
   const finishPrice = selectedFinish === "canvas" ? canvasExtra : frameExtra;
   const total = baseAmount + selectedSizePrice + finishPrice;
   const shouldShowConvertedTotal = currency.toUpperCase() === "KES" && (paymentMethod === "paypal" || paymentMethod === "stripe");
-  const convertedTotalUsd = shouldShowConvertedTotal ? convertCurrency(total, currency, "USD") : null;
+  const convertedTotalUsd = shouldShowConvertedTotal && liveUsdRate !== null
+    ? Number((total * liveUsdRate).toFixed(2))
+    : null;
   const imageUrl = useMemo(() => photo ? getPhotoUrl(photo) : "", [photo]);
   const isForSale = photo ? photo.is_for_sale !== false && photo.is_for_sale !== 0 : false;
   const hasCheckoutSize = !hasSizes || Boolean(selectedSize && hasSizePrice(selectedSize));
@@ -1329,8 +1354,8 @@ const CheckoutContent = () => {
                   </div>
                   {shouldShowConvertedTotal && convertedTotalUsd !== null && (
                     <div className="price-row" style={{ justifyContent: "space-between", color: "var(--muted)", fontSize: "0.78rem" }}>
-                      <span>Estimated USD</span>
-                      <span>{formatConvertedMoney(total, currency, "USD")}</span>
+                      <span>USD (live rate)</span>
+                      <span>{formatUsdAmount(convertedTotalUsd)}</span>
                     </div>
                   )}
                 </div>
@@ -1566,7 +1591,7 @@ const CheckoutContent = () => {
                     <p className="warn-note">
                       PayPal checkout will be created in {paypalCurrency}; your order summary remains priced in {currency}.
                       {currency.toUpperCase() === "KES" && convertedTotalUsd !== null ? (
-                        <> Estimated PayPal total: {formatConvertedMoney(total, currency, paypalCurrency)}.</>
+                        <> Live PayPal total: {formatUsdAmount(convertedTotalUsd)}.</>
                       ) : null}
                     </p>
                   )}
