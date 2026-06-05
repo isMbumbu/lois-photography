@@ -33,8 +33,12 @@ export default function OrderDetailModal({
       setLoading(true);
       setError(null);
       try {
+        const token = typeof window !== "undefined" ? window.localStorage.getItem("authToken") : null;
         const res = await fetch(`/api/orders/${encodeURIComponent(String(orderId))}/tracking`, {
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
         });
         const data = await res.json().catch(() => null);
         if (!res.ok) throw new Error(data?.message || `Tracking load failed: ${res.status}`);
@@ -70,8 +74,12 @@ export default function OrderDetailModal({
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.message || `Update failed: ${res.status}`);
       // refresh tracking
+      const refreshToken = typeof window !== "undefined" ? window.localStorage.getItem("authToken") : null;
       const trackingRes = await fetch(`/api/orders/${encodeURIComponent(String(orderId))}/tracking`, {
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(refreshToken ? { Authorization: `Bearer ${refreshToken}` } : {}),
+        },
       });
       const trackingData = await trackingRes.json().catch(() => null);
       setTracking(Array.isArray(trackingData?.tracking) ? trackingData.tracking : trackingData?.tracking ?? []);
