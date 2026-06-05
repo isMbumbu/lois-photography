@@ -74,28 +74,50 @@ interface PickupLocation {
   country?: string;
 }
 
-const getStringField = (payload: unknown, keys: string[]) => {
-  if (!payload || typeof payload !== "object") return undefined;
-
+const getRecordCandidates = (payload: unknown): Array<Record<string, unknown>> => {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
   const record = payload as Record<string, unknown>;
+  const candidates: Array<Record<string, unknown>> = [record];
 
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value === "string" && value.trim()) return value;
+  for (const key of ["order", "data"]) {
+    const nested = record[key];
+    if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+      candidates.push(nested as Record<string, unknown>);
+    }
   }
 
+  return candidates;
+};
+
+const getStringField = (payload: unknown, keys: string[]) => {
+  for (const record of getRecordCandidates(payload)) {
+    for (const key of keys) {
+      const value = record[key];
+      if (typeof value === "string" && value.trim()) return value;
+    }
+  }
   return undefined;
 };
 
 const getNestedStringField = (payload: unknown, path: string[]) => {
-  let current = payload;
+  for (const record of getRecordCandidates(payload)) {
+    let current: unknown = record;
+    let isValid = true;
 
-  for (const key of path) {
-    if (!current || typeof current !== "object") return undefined;
-    current = (current as Record<string, unknown>)[key];
+    for (const key of path) {
+      if (!current || typeof current !== "object") {
+        isValid = false;
+        break;
+      }
+      current = (current as Record<string, unknown>)[key];
+    }
+
+    if (isValid && typeof current === "string" && current.trim()) {
+      return current;
+    }
   }
 
-  return typeof current === "string" && current.trim() ? current : undefined;
+  return undefined;
 };
 
 const getPaypalRedirectUrl = (payload: unknown) => (
@@ -134,18 +156,10 @@ const getPaymentRedirectUrl = (payload: unknown) => (
 );
 
 const getOrderId = (payload: unknown): string | number | undefined => {
-  if (!payload || typeof payload !== "object") return undefined;
-  const record = payload as Record<string, unknown>;
-  const direct = record.order_id ?? record.orderId ?? record.id;
-  if (typeof direct === "string" || typeof direct === "number") return direct;
-
-  const nested = record.order;
-  if (nested && typeof nested === "object") {
-    const nestedRecord = nested as Record<string, unknown>;
-    const nestedId = nestedRecord.order_id ?? nestedRecord.orderId ?? nestedRecord.id;
-    if (typeof nestedId === "string" || typeof nestedId === "number") return nestedId;
+  for (const record of getRecordCandidates(payload)) {
+    const direct = record.order_id ?? record.orderId ?? record.id;
+    if (typeof direct === "string" || typeof direct === "number") return direct;
   }
-
   return undefined;
 };
 
@@ -419,7 +433,7 @@ const CheckoutContent = () => {
         ? accountCustomer.id
         : undefined;
 
-      const paymentMethodValue = paymentMethod === "daraja" ? undefined : paymentMethod;
+      const paymentMethodValue = paymentMethod;
       const result = await createOrder({
         photo_id: Number(photo.id),
         customer_email: customerEmail.trim(),
