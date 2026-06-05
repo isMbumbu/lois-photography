@@ -8,6 +8,7 @@ import { fetchCurrentCustomer, fetchCustomerOrders, clearAuthToken } from "@/ser
 import { fetchPhoto, getImageUrl, ApiRequestError } from "@/services/api";
 import { ArrowUpRight, LogOut, Trash2 } from "lucide-react";
 import ScrollSignal from "@/components/ScrollSignal";
+import OrderDetailModal from "@/components/OrderDetailModal";
 
 const getOrderRecord = (order: Record<string, unknown>) => (
   order.order && typeof order.order === "object"
@@ -39,6 +40,7 @@ const AccountPage = () => {
   const [loading, setLoading] = useState(true);
   const [loggedOut, setLoggedOut] = useState(false);
   const [cancelingOrderId, setCancelingOrderId] = useState<string | number | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | number | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -285,7 +287,7 @@ const AccountPage = () => {
                             className="group block border border-white/10 bg-slate-950/70 p-0 shadow-[0_30px_80px_-45px_rgba(0,0,0,0.7)] transition-transform duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-slate-900/95"
                             onClick={() => {
                               if (orderId) {
-                                router.push(href);
+                                setSelectedOrderId(orderId);
                               }
                             }}
                           >
@@ -376,6 +378,14 @@ const AccountPage = () => {
                     <p className="text-sm text-white/60">No orders found yet. Create your first order and return here to track progress.</p>
                   )}
                 </div>
+
+                {selectedOrderId ? (
+                  <OrderDetailModal
+                    orderId={selectedOrderId}
+                    onClose={() => setSelectedOrderId(null)}
+                    isAdmin={Boolean(customer?.is_admin || customer?.role === "admin")}
+                  />
+                ) : null}
 
                 {/* Session Actions */}
                 <div className="space-y-6 pt-8 border-t border-white/10">
