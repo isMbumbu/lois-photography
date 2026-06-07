@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   ApiRequestError,
+  CreateOrderPayload,
   createOrder,
   fetchPhoto,
   fetchPhotos,
@@ -74,6 +75,39 @@ interface PickupLocation {
   country?: string;
 }
 
+interface PayPalConfig {
+  client_id?: string;
+  mode?: string;
+}
+
+type PayPalButtonCallbacks = {
+  createOrder: () => Promise<string>;
+  onApprove: (data: { orderID?: string }) => Promise<void>;
+  onCancel: () => void;
+  onError: (error: unknown) => void;
+  style?: {
+    layout?: "vertical" | "horizontal";
+    color?: "gold" | "blue" | "silver" | "white" | "black";
+    shape?: "rect" | "pill";
+    label?: "paypal" | "checkout" | "buynow" | "pay" | "installment";
+  };
+};
+
+type PayPalButtonsInstance = {
+  render: (container: HTMLElement) => Promise<void>;
+  close?: () => void;
+};
+
+type PayPalSdk = {
+  Buttons: (callbacks: PayPalButtonCallbacks) => PayPalButtonsInstance;
+};
+
+declare global {
+  interface Window {
+    paypal?: PayPalSdk;
+  }
+}
+
 const getRecordCandidates = (payload: unknown): Array<Record<string, unknown>> => {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
   const record = payload as Record<string, unknown>;
@@ -120,25 +154,6 @@ const getNestedStringField = (payload: unknown, path: string[]) => {
   return undefined;
 };
 
-const getPaypalRedirectUrl = (payload: unknown) => (
-  getStringField(payload, [
-    "paypal_url",
-    "paypal_approval_url",
-    "approval_url",
-    "approvalUrl",
-    "payment_url",
-    "paymentUrl",
-    "redirect_url",
-    "redirectUrl",
-    "checkout_url",
-    "checkoutUrl",
-  ]) ||
-  getNestedStringField(payload, ["paypal", "approval_url"]) ||
-  getNestedStringField(payload, ["paypal", "redirect_url"]) ||
-  getNestedStringField(payload, ["payment", "approval_url"]) ||
-  getNestedStringField(payload, ["payment", "redirect_url"])
-);
-
 const getStripeRedirectUrl = (payload: unknown) => (
   getStringField(payload, [
     "stripe_url",
@@ -149,6 +164,14 @@ const getStripeRedirectUrl = (payload: unknown) => (
     "paymentUrl",
   ]) ||
   getNestedStringField(payload, ["stripe_session", "url"])
+);
+
+const getPayPalOrderId = (payload: unknown) => (
+  getStringField(payload, ["paypal_order_id", "paypalOrderId"]) ||
+  getNestedStringField(payload, ["paypal", "order_id"]) ||
+  getNestedStringField(payload, ["paypal", "id"]) ||
+  getNestedStringField(payload, ["payment", "order_id"]) ||
+  getNestedStringField(payload, ["payment", "id"])
 );
 
 const getOrderId = (payload: unknown): string | number | undefined => {
@@ -294,6 +317,11 @@ const CheckoutContent = () => {
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<CheckoutStatus | null>(null);
   const [liveUsdRate, setLiveUsdRate] = useState<number | null>(null);
+  const [paypalConfig, setPaypalConfig] = useState<PayPalConfig | null>(null);
+  const [paypalReady, setPaypalReady] = useState(false);
+  const [paypalMessage, setPaypalMessage] = useState<string | null>(null);
+  const paypalButtonsRef = useRef<HTMLDivElement | null>(null);
+  const paypalOrderRef = useRef<{ orderId: string; paypalOrderId: string } | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -407,6 +435,91 @@ const CheckoutContent = () => {
     loadPickupLocations();
   }, []);
 
+  useEffect(() => {
+    if (paymentMethod !== "paypal") return;
+    let alive = true;
+
+    const loadPayPalConfig = async () => {
+      try {
+        const response = await fetch("/paypal/config", {
+          method: "GET",
+          headers: { "Content-Type": "application/json" },
+        });
+        const data = await response.json().catch(() => null) as PayPalConfig | null;
+
+        if (!response.ok) {
+          throw new Error(
+            data && typeof data === "object" && "error" in data && typeof data.error === "string"
+              ? data.error
+              : `PayPal config request failed: ${response.status}`,
+          );
+        }
+
+        if (!data?.client_id) {
+          throw new Error("PayPal client ID is missing.");
+        }
+
+        if (alive) {
+          setPaypalConfig(data);
+          setPaypalMessage(null);
+        }
+      } catch (error) {
+        if (!alive) return;
+        setPaypalConfig(null);
+        setPaypalReady(false);
+        setPaypalMessage(error instanceof Error ? error.message : "Unable to load PayPal.");
+      }
+    };
+
+    loadPayPalConfig();
+
+    return () => {
+      alive = false;
+    };
+  }, [paymentMethod]);
+
+  useEffect(() => {
+    if (paymentMethod !== "paypal" || !paypalConfig?.client_id) return;
+
+    const sdkUrl = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(paypalConfig.client_id)}&currency=USD&intent=capture`;
+    const existingScript = document.querySelector<HTMLScriptElement>(`script[src="${sdkUrl}"]`);
+
+    if (window.paypal) {
+      setPaypalReady(true);
+      return;
+    }
+
+    let alive = true;
+    const script = existingScript || document.createElement("script");
+    script.src = sdkUrl;
+    script.async = true;
+
+    const handleLoad = () => {
+      if (!alive) return;
+      setPaypalReady(Boolean(window.paypal));
+      setPaypalMessage(window.paypal ? null : "PayPal SDK loaded without buttons.");
+    };
+
+    const handleError = () => {
+      if (!alive) return;
+      setPaypalReady(false);
+      setPaypalMessage("Unable to load PayPal checkout.");
+    };
+
+    script.addEventListener("load", handleLoad);
+    script.addEventListener("error", handleError);
+
+    if (!existingScript) {
+      document.head.appendChild(script);
+    }
+
+    return () => {
+      alive = false;
+      script.removeEventListener("load", handleLoad);
+      script.removeEventListener("error", handleError);
+    };
+  }, [paymentMethod, paypalConfig]);
+
   const currency = photo?.currency || "KES";
   const paypalCurrency = (process.env.NEXT_PUBLIC_PAYPAL_CURRENCY || "USD").toUpperCase();
   const paypalNeedsConversion = paymentMethod === "paypal" && !PAYPAL_SUPPORTED_CURRENCIES.has(currency.toUpperCase());
@@ -496,6 +609,67 @@ const CheckoutContent = () => {
     (checkoutMode !== "account" || isLoggedIn)
   );
 
+  const getAccountCustomerId = useCallback(() => (
+    accountCustomer && (typeof accountCustomer.id === "string" || typeof accountCustomer.id === "number")
+      ? accountCustomer.id
+      : undefined
+  ), [accountCustomer]);
+
+  const buildOrderPayload = useCallback((method: PaymentMethod): CreateOrderPayload => ({
+    photo_id: Number(photo?.id),
+    customer_email: customerEmail.trim(),
+    customer_phone: customerPhone.trim(),
+    amount: total,
+    delivery_type: deliveryType,
+    delivery_address: deliveryType === "delivery" ? deliveryAddress.trim() : undefined,
+    delivery_city: deliveryType === "delivery" ? deliveryCity.trim() : undefined,
+    delivery_postal_code: deliveryType === "delivery" ? deliveryPostalCode.trim() || undefined : undefined,
+    delivery_country: deliveryType === "delivery" ? deliveryCountry.trim() : undefined,
+    pickup_location_id: deliveryType === "pickup" ? selectedPickupLocation?.id : undefined,
+    pickup_location_name: deliveryType === "pickup" ? selectedPickupLocation?.name : undefined,
+    payment_method: method,
+    customer_id: getAccountCustomerId(),
+    customer_name: customerName.trim(),
+    size: selectedSize?.label ?? undefined,
+    finish: selectedFinish,
+    currency,
+    photo_title: String(photo?.title ?? ""),
+    photo_category: String(photo?.category ?? ""),
+    account_checkout: checkoutMode === "account",
+  }), [
+    checkoutMode,
+    currency,
+    customerEmail,
+    customerName,
+    customerPhone,
+    deliveryAddress,
+    deliveryCity,
+    deliveryCountry,
+    deliveryPostalCode,
+    deliveryType,
+    getAccountCustomerId,
+    photo,
+    selectedFinish,
+    selectedPickupLocation,
+    selectedSize,
+    total,
+  ]);
+
+  const rememberOrderContact = useCallback((orderId: string) => {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(
+      `order:${orderId}:contact`,
+      JSON.stringify({
+        email: customerEmail.trim(),
+        phone: customerPhone.trim(),
+        name: customerName.trim(),
+        paymentMethod,
+        deliveryType,
+        savedAt: new Date().toISOString(),
+      }),
+    );
+  }, [customerEmail, customerName, customerPhone, deliveryType, paymentMethod]);
+
   const handleConfirmOrder = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!photo || !canSubmit) {
@@ -509,71 +683,38 @@ const CheckoutContent = () => {
     setStatus(null);
 
     try {
-      const accountCustomerId = accountCustomer && (typeof accountCustomer.id === "string" || typeof accountCustomer.id === "number")
-        ? accountCustomer.id
-        : undefined;
+      if (paymentMethod === "paypal") {
+        setStatus({
+          kind: "warning",
+          title: "Use PayPal checkout.",
+          body: "Click the PayPal button to approve payment, then the site will capture it securely.",
+        });
+        return;
+      }
 
-      const paymentMethodValue = paymentMethod;
-      const result = await createOrder({
-        photo_id: Number(photo.id),
-        customer_email: customerEmail.trim(),
-        customer_phone: customerPhone.trim(),
-        amount: total,
-        delivery_type: deliveryType,
-        delivery_address: deliveryType === "delivery" ? deliveryAddress.trim() : undefined,
-        delivery_city: deliveryType === "delivery" ? deliveryCity.trim() : undefined,
-        delivery_postal_code: deliveryType === "delivery" ? deliveryPostalCode.trim() || undefined : undefined,
-        delivery_country: deliveryType === "delivery" ? deliveryCountry.trim() : undefined,
-        pickup_location_id: deliveryType === "pickup" ? selectedPickupLocation?.id : undefined,
-        pickup_location_name: deliveryType === "pickup" ? selectedPickupLocation?.name : undefined,
-        payment_method: paymentMethodValue,
-        customer_id: accountCustomerId,
-        customer_name: customerName.trim(),
-        size: selectedSize?.label ?? undefined,
-        finish: selectedFinish,
-        currency,
-        photo_title: String(photo.title ?? ""),
-        photo_category: String(photo.category ?? ""),
-        account_checkout: checkoutMode === "account",
-      });
+      const result = await createOrder(buildOrderPayload(paymentMethod));
 
       const orderId = getOrderId(result);
       const orderIdText = orderId === undefined ? undefined : String(orderId);
       const orderCreated = result.order_http === 201 || result.message === "Order created" || Boolean(orderId);
       const stkResponse = result.stk_response;
 
-      if (orderIdText && typeof window !== "undefined") {
-        window.localStorage.setItem(
-          `order:${orderIdText}:contact`,
-          JSON.stringify({
-            email: customerEmail.trim(),
-            phone: customerPhone.trim(),
-            name: customerName.trim(),
-            paymentMethod,
-            deliveryType,
-            savedAt: new Date().toISOString(),
-          }),
-        );
+      if (orderIdText) {
+        rememberOrderContact(orderIdText);
       }
 
       const stripeRedirectUrl = getStripeRedirectUrl(result);
-      const paypalRedirectUrl = getPaypalRedirectUrl(result);
 
       if (paymentMethod === "stripe" && stripeRedirectUrl) {
         window.location.assign(stripeRedirectUrl);
         return;
       }
 
-      if (paymentMethod === "paypal" && paypalRedirectUrl) {
-        window.location.assign(paypalRedirectUrl);
-        return;
-      }
-
-      if ((paymentMethod === "paypal" || paymentMethod === "stripe") && orderCreated) {
+      if (paymentMethod === "stripe" && orderCreated) {
         setStatus({
           kind: "warning",
           title: "Order created.",
-          body: `Your order was created, but the backend did not return a ${paymentMethod} checkout URL. Please try again or contact support.`,
+          body: "Your order was created, but the backend did not return a Stripe checkout URL. Please try again or contact support.",
           orderId: orderIdText,
         });
         return;
@@ -606,6 +747,127 @@ const CheckoutContent = () => {
       setSubmitting(false);
     }
   };
+
+  const handlePayPalCreateOrder = useCallback(async () => {
+    if (!photo || !canSubmit) {
+      throw new Error(checkoutBlocker || "Complete checkout details before using PayPal.");
+    }
+
+    setSubmitting(true);
+    setStatus(null);
+
+    try {
+      const result = await createOrder(buildOrderPayload("paypal"));
+      const orderId = getOrderId(result);
+      const paypalOrderId = getPayPalOrderId(result);
+
+      if (orderId === undefined || !paypalOrderId) {
+        throw new Error("The backend did not return a PayPal order ID.");
+      }
+
+      const orderIdText = String(orderId);
+      paypalOrderRef.current = { orderId: orderIdText, paypalOrderId };
+      rememberOrderContact(orderIdText);
+      return paypalOrderId;
+    } catch (error) {
+      const body = error instanceof ApiRequestError
+        ? error.message
+        : error instanceof Error
+          ? error.message
+          : "Unable to create PayPal checkout.";
+      setStatus({ kind: "error", title: "PayPal checkout failed.", body });
+      throw error;
+    } finally {
+      setSubmitting(false);
+    }
+  }, [
+    buildOrderPayload,
+    canSubmit,
+    checkoutBlocker,
+    photo,
+    rememberOrderContact,
+  ]);
+
+  const handlePayPalApprove = useCallback(async (data: { orderID?: string }) => {
+    const localOrder = paypalOrderRef.current;
+    const paypalOrderId = localOrder?.paypalOrderId || data.orderID;
+
+    if (!localOrder?.orderId || !paypalOrderId) {
+      setStatus({
+        kind: "error",
+        title: "PayPal approval failed.",
+        body: "PayPal approved the payment, but the local order reference is missing.",
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    setStatus(null);
+
+    try {
+      const response = await fetch("/paypal/capture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id: Number.isNaN(Number(localOrder.orderId)) ? localOrder.orderId : Number(localOrder.orderId),
+          paypal_order_id: paypalOrderId,
+        }),
+      });
+      const result = await response.json().catch(() => null) as { success?: boolean; error?: string; message?: string } | null;
+
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.error || result?.message || "The backend could not capture the PayPal payment.");
+      }
+
+      window.location.assign(`/payments/paypal-success?order_id=${encodeURIComponent(localOrder.orderId)}`);
+    } catch (error) {
+      const body = error instanceof Error ? error.message : "Unable to capture PayPal payment.";
+      setStatus({ kind: "error", title: "PayPal capture failed.", body });
+    } finally {
+      setSubmitting(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (paymentMethod !== "paypal" || !paypalReady || !canSubmit) return;
+    if (!paypalButtonsRef.current || !window.paypal) return;
+
+    const container = paypalButtonsRef.current;
+    container.innerHTML = "";
+
+    const buttons = window.paypal.Buttons({
+      style: {
+        layout: "vertical",
+        color: "gold",
+        shape: "rect",
+        label: "paypal",
+      },
+      createOrder: handlePayPalCreateOrder,
+      onApprove: handlePayPalApprove,
+      onCancel: () => {
+        const orderId = paypalOrderRef.current?.orderId;
+        window.location.assign(`/payments/paypal-cancel${orderId ? `?order_id=${encodeURIComponent(orderId)}` : ""}`);
+      },
+      onError: (error) => {
+        console.error("PayPal button error:", error);
+        setStatus({
+          kind: "error",
+          title: "PayPal checkout failed.",
+          body: "PayPal could not start checkout. Please try again or choose another payment method.",
+        });
+      },
+    });
+
+    void buttons.render(container).catch((error) => {
+      console.error("PayPal render error:", error);
+      setPaypalMessage("Unable to render PayPal checkout.");
+    });
+
+    return () => {
+      buttons.close?.();
+      container.innerHTML = "";
+    };
+  }, [canSubmit, handlePayPalApprove, handlePayPalCreateOrder, paymentMethod, paypalReady]);
 
   return (
     <>
@@ -1071,6 +1333,11 @@ const CheckoutContent = () => {
           color: var(--dim);
         }
         .pay-option.active .pay-badge { color: var(--gold); opacity: 0.7; }
+        .paypal-checkout {
+          display: grid;
+          gap: 0.8rem;
+          padding-top: 0.25rem;
+        }
 
         /* ── Fulfillment options ───────────────────────────────────── */
         .fulfillment-grid {
@@ -1602,6 +1869,22 @@ const CheckoutContent = () => {
                       ) : null}
                     </p>
                   )}
+                  {paymentMethod === "paypal" && (
+                    <div className="paypal-checkout">
+                      {paypalMessage && (
+                        <p className="warn-note">{paypalMessage}</p>
+                      )}
+                      {canSubmit ? (
+                        paypalReady ? (
+                          <div ref={paypalButtonsRef} />
+                        ) : (
+                          <p className="warn-note">Loading PayPal checkout...</p>
+                        )
+                      ) : (
+                        <p className="warn-note">{checkoutBlocker || "Complete checkout details to continue with PayPal."}</p>
+                      )}
+                    </div>
+                  )}
                 </section>
 
                 {/* Status */}
@@ -1631,11 +1914,11 @@ const CheckoutContent = () => {
 
                 <button
                   type="submit"
-                  disabled={!canSubmit || submitting}
+                  disabled={!canSubmit || submitting || paymentMethod === "paypal"}
                   className="submit-btn"
                 >
                   {submitting && <Loader2 size={15} className="animate-spin" />}
-                  Confirm Order
+                  {paymentMethod === "paypal" ? "Use PayPal Button" : "Confirm Order"}
                 </button>
 
               </aside>
