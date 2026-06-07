@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 
 type TrackingEntry = {
@@ -26,6 +27,16 @@ export default function OrderDetailModal({
   const [stage, setStage] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
   const [updating, setUpdating] = useState(false);
+  const router = useRouter();
+
+  const paymentStatus = String(order?.payment_status ?? order?.status ?? order?.paymentStatus ?? order?.state ?? "unknown").toLowerCase();
+  const paymentMethod = String(order?.payment_method ?? order?.paymentMethod ?? order?.method ?? "—");
+  const canRetryPayment = ["failed", "cancelled", "payment_failed"].includes(paymentStatus);
+
+  const handleRetryPayment = () => {
+    if (!orderId) return;
+    router.push(`/checkout?order_id=${encodeURIComponent(String(orderId))}`);
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -122,6 +133,17 @@ export default function OrderDetailModal({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <p className="text-[10px] uppercase text-white/40">Payment Status</p>
+                <p className="font-serif italic capitalize">{paymentStatus === "unknown" ? "—" : paymentStatus}</p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase text-white/40">Payment Method</p>
+                <p className="font-serif italic capitalize">{paymentMethod ?? "—"}</p>
+              </div>
+            </div>
+
             <div>
               <p className="text-[10px] uppercase text-white/40">Fulfillment Timeline</p>
               <div className="mt-3 space-y-2 max-h-60 overflow-auto pr-2">
@@ -136,6 +158,18 @@ export default function OrderDetailModal({
                 )) : <p className="text-sm text-white/60">No tracking information available.</p>}
               </div>
             </div>
+
+            {canRetryPayment ? (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleRetryPayment}
+                  className="px-4 py-2 bg-amber-500 text-slate-950 rounded hover:bg-amber-400 transition"
+                >
+                  Retry payment
+                </button>
+              </div>
+            ) : null}
 
             {isAdmin ? (
               <form onSubmit={handleUpdateStage} className="space-y-3">

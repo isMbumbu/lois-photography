@@ -30,7 +30,7 @@ import ScrollSignal from "@/components/ScrollSignal";
 
 type FinishType = "canvas" | "frame";
 type CheckoutMode = "guest" | "account";
-type PaymentMethod = "mpesa" | "stripe" | "paypal";
+type PaymentMethod = "mpesa" | "stripe" | "paypal" | "debit";
 type DeliveryType = "delivery" | "pickup";
 
 interface PhotoSize {
@@ -196,6 +196,25 @@ const getDefaultSize = (sizes: PhotoSize[] | undefined) => {
   return pricedSizes.find((size) => size.recommended) || pricedSizes[0] || null;
 };
 
+const getOrderField = (order: Record<string, unknown> | null, keys: string[]) => {
+  if (!order) return undefined;
+  for (const key of keys) {
+    const value = order[key];
+    if (value !== null && value !== undefined && value !== "") return value;
+  }
+  return undefined;
+};
+
+const getOrderAddressValue = (order: Record<string, unknown> | null, keys: string[]) => {
+  const value = getOrderField(order, keys);
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    return String(getOrderField(record, ["address_line_1", "line1", "street", "address"]) ?? "");
+  }
+  return undefined;
+};
+
 const formatMoney = (amount: number, currency: string) => (
   `${currency} ${amount.toLocaleString(undefined, {
     maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
@@ -295,6 +314,7 @@ const StepLabel = ({ n, title }: { n: string; title: string }) => (
 const CheckoutContent = () => {
   const searchParams = useSearchParams();
   const photoId = searchParams.get("photo_id");
+  const orderIdToRetry = searchParams.get("order_id");
 
   const [photo, setPhoto] = useState<CheckoutPhoto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -313,6 +333,7 @@ const CheckoutContent = () => {
   const [pickupLocations, setPickupLocations] = useState<PickupLocation[]>([]);
   const [pickupLocationId, setPickupLocationId] = useState<string>("");
   const [accountCustomer, setAccountCustomer] = useState<Record<string, unknown> | null>(null);
+  const [retryOrder, setRetryOrder] = useState<Record<string, unknown> | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<CheckoutStatus | null>(null);
@@ -327,27 +348,39 @@ const CheckoutContent = () => {
   useEffect(() => {
     const loadPhoto = async () => {
       try {
-        if (!photoId) {
+        const lookupPhotoId = retryOrder
+          ? getOrderField(retryOrder, ["photo_id", "photoId", "image_id"])
+          : photoId;
+
+        if (!lookupPhotoId) {
           setPhoto(null);
           setSelectedSize(null);
           return;
         }
 
+        const resolvedPhotoId = String(lookupPhotoId);
         let selected: CheckoutPhoto | null = null;
 
         try {
-          selected = normalizePhotoResponse(await fetchPhoto(photoId));
+          selected = normalizePhotoResponse(await fetchPhoto(resolvedPhotoId));
         } catch (singlePhotoError) {
           console.warn("Single photo fetch failed, falling back to gallery list:", singlePhotoError);
         }
 
         if (!selected) {
           const photos = await fetchPhotos() as CheckoutPhoto[];
-          selected = photos.find((item) => String(item.id) === String(photoId)) || null;
+          selected = photos.find((item) => String(item.id) === String(resolvedPhotoId)) || null;
         }
 
         setPhoto(selected || null);
-        setSelectedSize(getDefaultSize(selected?.sizes));
+
+        const orderSizeRaw = getOrderField(retryOrder, ["size", "photo_size", "photoSize", "selected_size", "print_size"]);
+        const orderSize = typeof orderSizeRaw === "string" ? orderSizeRaw.toLowerCase() : String(orderSizeRaw ?? "");
+        const sizeMatch = selected?.sizes?.find((size) =>
+          String(size.key).toLowerCase() === orderSize || String(size.label).toLowerCase() === orderSize
+        ) || null;
+
+        setSelectedSize(sizeMatch || getDefaultSize(selected?.sizes));
       } catch (error) {
         console.error("Checkout photo fetch error:", error);
       } finally {
@@ -355,7 +388,7 @@ const CheckoutContent = () => {
       }
     };
     loadPhoto();
-  }, [photoId]);
+  }, [photoId, retryOrder]);
 
 
   useEffect(() => {
@@ -393,6 +426,84 @@ const CheckoutContent = () => {
 
     loadAccountCustomer();
   }, []);
+
+  useEffect(() => {
+    if (!orderIdToRetry) {
+      setRetryOrder(null);
+      return;
+    }
+
+    let active = true;
+    const loadRetryOrder = async () => {
+      try {
+        const token = typeof window !== "undefined" ? window.localStorage.getItem("authToken") : null;
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+
+        const response = await fetch(`/api/orders/${encodeURIComponent(String(orderIdToRetry))}`, {
+          method: "GET",
+          headers,
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to load order ${orderIdToRetry}`);
+        }
+
+        const data = await response.json().catch(() => null);
+        if (!active) return;
+
+        setRetryOrder(data?.order ?? data ?? null);
+      } catch (error) {
+        console.warn("Unable to load retry order:", error);
+        setRetryOrder(null);
+      }
+    };
+
+    loadRetryOrder();
+    return () => {
+      active = false;
+    };
+  }, [orderIdToRetry]);
+
+  useEffect(() => {
+    if (!retryOrder) return;
+
+    const customerEmailValue = getOrderField(retryOrder, ["customer_email", "customerEmail", "email", "payer_email"]);
+    const customerPhoneValue = getOrderField(retryOrder, ["customer_phone", "customerPhone", "phone", "payer_phone"]);
+    const customerNameValue = getOrderField(retryOrder, ["customer_name", "customerName", "name"]);
+    const paymentMethodValue = String(getOrderField(retryOrder, ["payment_method", "paymentMethod", "method"]) ?? "").toLowerCase();
+    const deliveryTypeValue = String(getOrderField(retryOrder, ["delivery_type", "deliveryType"]) ?? "").toLowerCase();
+    const deliveryAddressValue = getOrderAddressValue(retryOrder, ["delivery_address", "deliveryAddress", "address", "shipping_address"]);
+    const deliveryCityValue = getOrderField(retryOrder, ["delivery_city", "deliveryCity", "city"]);
+    const deliveryPostalValue = getOrderField(retryOrder, ["delivery_postal_code", "deliveryPostalCode", "postal_code", "zip", "postcode"]);
+    const deliveryCountryValue = getOrderField(retryOrder, ["delivery_country", "deliveryCountry", "country"]);
+    const pickupLocationValue = getOrderField(retryOrder, ["pickup_location_id", "pickupLocationId", "pickup_location", "pickupLocation"]);
+    const finishValue = String(getOrderField(retryOrder, ["finish", "format"]) ?? "").toLowerCase();
+
+    if (typeof customerEmailValue === "string") setCustomerEmail(customerEmailValue);
+    if (typeof customerPhoneValue === "string") setCustomerPhone(customerPhoneValue);
+    if (typeof customerNameValue === "string") setCustomerName(customerNameValue);
+
+    if (["mpesa", "stripe", "paypal"].includes(paymentMethodValue)) {
+      setPaymentMethod(paymentMethodValue as PaymentMethod);
+    }
+
+    if (deliveryTypeValue === "pickup" || deliveryTypeValue === "delivery") {
+      setDeliveryType(deliveryTypeValue as DeliveryType);
+    }
+
+    if (deliveryAddressValue) setDeliveryAddress(deliveryAddressValue);
+    if (typeof deliveryCityValue === "string") setDeliveryCity(deliveryCityValue);
+    if (typeof deliveryPostalValue === "string") setDeliveryPostalCode(deliveryPostalValue);
+    if (typeof deliveryCountryValue === "string") setDeliveryCountry(deliveryCountryValue);
+    if (pickupLocationValue !== undefined && pickupLocationValue !== null) {
+      setPickupLocationId(String(pickupLocationValue));
+    }
+
+    if (finishValue === "frame" || finishValue === "canvas") {
+      setSelectedFinish(finishValue as FinishType);
+    }
+  }, [retryOrder]);
 
   useEffect(() => {
     if (checkoutMode !== "account" || !isLoggedIn || accountCustomer) return;
@@ -1766,14 +1877,14 @@ const CheckoutContent = () => {
                       </label>
                       <div className="field-grid two">
                         <label className="field">
-                          <span className="field-label">City</span>
+                          <span className="field-label">{deliveryCountry === "USA" ? "State" : "City"}</span>
                           <input
                             required
                             type="text"
                             value={deliveryCity}
                             onChange={(e) => setDeliveryCity(e.target.value)}
-                            placeholder="Nairobi"
-                            autoComplete="shipping address-level2"
+                            placeholder={deliveryCountry === "USA" ? "CA, NY, TX, etc." : "Nairobi"}
+                            autoComplete={deliveryCountry === "USA" ? "shipping address-level1" : "shipping address-level2"}
                             className="field-input"
                           />
                         </label>
@@ -1842,6 +1953,7 @@ const CheckoutContent = () => {
                       ["paypal", "PayPal", paypalNeedsConversion ? paypalCurrency : "PayPal approval", WalletCards],
                       ["mpesa", "M-Pesa", "STK prompt", Smartphone],
                       ["stripe", "Stripe", "Card checkout", CreditCard],
+                      ["debit", "Debit", "Debit card", CreditCard],
                     ] as const).map(([method, label, badge, Icon]) => {
                       const enabled = true;
                       return (
