@@ -29,7 +29,7 @@ import ScrollSignal from "@/components/ScrollSignal";
 
 type FinishType = "canvas" | "frame";
 type CheckoutMode = "guest" | "account";
-type PaymentMethod = "daraja" | "stripe" | "paypal";
+type PaymentMethod = "mpesa" | "stripe" | "paypal";
 type DeliveryType = "delivery" | "pickup";
 
 interface PhotoSize {
@@ -149,10 +149,6 @@ const getStripeRedirectUrl = (payload: unknown) => (
     "paymentUrl",
   ]) ||
   getNestedStringField(payload, ["stripe_session", "url"])
-);
-
-const getPaymentRedirectUrl = (payload: unknown) => (
-  getStripeRedirectUrl(payload) || getPaypalRedirectUrl(payload)
 );
 
 const getOrderId = (payload: unknown): string | number | undefined => {
@@ -298,7 +294,6 @@ const CheckoutContent = () => {
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<CheckoutStatus | null>(null);
   const [liveUsdRate, setLiveUsdRate] = useState<number | null>(null);
-  const [liveUsdRateError, setLiveUsdRateError] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -419,7 +414,6 @@ const CheckoutContent = () => {
   useEffect(() => {
     if (currency.toUpperCase() !== "KES" || (paymentMethod !== "paypal" && paymentMethod !== "stripe")) {
       setLiveUsdRate(null);
-      setLiveUsdRateError(null);
       return;
     }
 
@@ -443,16 +437,13 @@ const CheckoutContent = () => {
         }
 
         setLiveUsdRate(rate);
-        setLiveUsdRateError(null);
       } catch (error) {
         console.warn("Unable to load live KES → USD rate:", error);
         const fallbackRate = Number(process.env.NEXT_PUBLIC_KES_TO_USD_RATE || process.env.NEXT_PUBLIC_PAYPAL_KES_TO_USD_RATE || "");
         if (Number.isFinite(fallbackRate) && fallbackRate > 0) {
           setLiveUsdRate(fallbackRate);
-          setLiveUsdRateError(null);
         } else {
           setLiveUsdRate(null);
-          setLiveUsdRateError(error instanceof Error ? error.message : String(error));
         }
       }
     };
@@ -565,10 +556,16 @@ const CheckoutContent = () => {
         );
       }
 
-      const redirectUrl = getPaymentRedirectUrl(result);
+      const stripeRedirectUrl = getStripeRedirectUrl(result);
+      const paypalRedirectUrl = getPaypalRedirectUrl(result);
 
-      if (redirectUrl) {
-        window.location.href = redirectUrl;
+      if (paymentMethod === "stripe" && stripeRedirectUrl) {
+        window.location.assign(stripeRedirectUrl);
+        return;
+      }
+
+      if (paymentMethod === "paypal" && paypalRedirectUrl) {
+        window.location.assign(paypalRedirectUrl);
         return;
       }
 
@@ -591,8 +588,12 @@ const CheckoutContent = () => {
         setStatus({ kind: "success", title: "Order created.", body: "Check your phone to complete payment.", orderId: orderIdText });
         return;
       }
+      if (paymentMethod === "mpesa" && orderCreated) {
+        setStatus({ kind: "warning", title: "Order created.", body: "Your order was created, but the M-Pesa prompt could not be started. Please try payment again or contact support.", orderId: orderIdText });
+        return;
+      }
       if (orderCreated) {
-        setStatus({ kind: "warning", title: "Order created.", body: "Your order was created, but the payment prompt could not be started. Please try payment again or contact support.", orderId: orderIdText });
+        setStatus({ kind: "warning", title: "Order created.", body: "Your order was created, but payment could not be started. Please try again or contact support.", orderId: orderIdText });
         return;
       }
       setStatus({ kind: "error", title: "Order request failed.", body: "Please review your checkout details and try again." });
@@ -1572,7 +1573,7 @@ const CheckoutContent = () => {
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
                     {([
                       ["paypal", "PayPal", paypalNeedsConversion ? paypalCurrency : "PayPal approval", WalletCards],
-                      ["daraja", "Daraja / M-Pesa", "Enabled", Smartphone],
+                      ["mpesa", "M-Pesa", "STK prompt", Smartphone],
                       ["stripe", "Stripe", "Card checkout", CreditCard],
                     ] as const).map(([method, label, badge, Icon]) => {
                       const enabled = true;
