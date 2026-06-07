@@ -706,7 +706,7 @@ const CheckoutContent = () => {
     if (!customerPhone.trim()) return "Enter the buyer phone number.";
     if (!hasFulfillment) {
       return deliveryType === "delivery"
-        ? "Enter the delivery address, city, and country."
+        ? "Enter the delivery address, state, and country."
         : "Select a pickup location.";
     }
     if (checkoutMode === "account" && !isLoggedIn) return "Sign in to use account checkout.";
@@ -1877,14 +1877,14 @@ const CheckoutContent = () => {
                       </label>
                       <div className="field-grid two">
                         <label className="field">
-                          <span className="field-label">{deliveryCountry === "USA" ? "State" : "City"}</span>
+                          <span className="field-label">State</span>
                           <input
                             required
                             type="text"
                             value={deliveryCity}
                             onChange={(e) => setDeliveryCity(e.target.value)}
-                            placeholder={deliveryCountry === "USA" ? "CA, NY, TX, etc." : "Nairobi"}
-                            autoComplete={deliveryCountry === "USA" ? "shipping address-level1" : "shipping address-level2"}
+                            placeholder="State, province, or region"
+                            autoComplete="shipping address-level1"
                             className="field-input"
                           />
                         </label>
