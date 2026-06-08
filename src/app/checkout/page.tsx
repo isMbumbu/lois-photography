@@ -30,7 +30,7 @@ import ScrollSignal from "@/components/ScrollSignal";
 
 type FinishType = "canvas" | "frame";
 type CheckoutMode = "guest" | "account";
-type PaymentMethod = "mpesa" | "paypal" | "debit";
+type PaymentMethod = "mpesa" | "paypal";
 type DeliveryType = "delivery" | "pickup";
 
 interface PhotoSize {
@@ -1923,7 +1923,6 @@ const CheckoutContent = () => {
                     {([
                       ["paypal", "PayPal", paypalNeedsConversion ? paypalCurrency : "PayPal approval", WalletCards],
                       ["mpesa", "M-Pesa", "STK prompt", Smartphone],
-                      ["debit", "Debit", "Debit card", CreditCard],
                     ] as const).map(([method, label, badge, Icon]) => {
                       const enabled = true;
                       return (
