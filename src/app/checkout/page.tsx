@@ -30,7 +30,7 @@ import ScrollSignal from "@/components/ScrollSignal";
 
 type FinishType = "canvas" | "frame";
 type CheckoutMode = "guest" | "account";
-type PaymentMethod = "mpesa" | "stripe" | "paypal" | "debit";
+type PaymentMethod = "mpesa" | "paypal" | "debit";
 type DeliveryType = "delivery" | "pickup";
 
 interface PhotoSize {
@@ -153,18 +153,6 @@ const getNestedStringField = (payload: unknown, path: string[]) => {
 
   return undefined;
 };
-
-const getStripeRedirectUrl = (payload: unknown) => (
-  getStringField(payload, [
-    "stripe_url",
-    "stripeUrl",
-    "checkout_url",
-    "checkoutUrl",
-    "payment_url",
-    "paymentUrl",
-  ]) ||
-  getNestedStringField(payload, ["stripe_session", "url"])
-);
 
 const getPayPalOrderId = (payload: unknown) => (
   getStringField(payload, ["paypal_order_id", "paypalOrderId"]) ||
@@ -484,7 +472,7 @@ const CheckoutContent = () => {
     if (typeof customerPhoneValue === "string") setCustomerPhone(customerPhoneValue);
     if (typeof customerNameValue === "string") setCustomerName(customerNameValue);
 
-    if (["mpesa", "stripe", "paypal"].includes(paymentMethodValue)) {
+    if (["mpesa", "paypal"].includes(paymentMethodValue)) {
       setPaymentMethod(paymentMethodValue as PaymentMethod);
     }
 
@@ -636,7 +624,7 @@ const CheckoutContent = () => {
   const paypalNeedsConversion = paymentMethod === "paypal" && !PAYPAL_SUPPORTED_CURRENCIES.has(currency.toUpperCase());
 
   useEffect(() => {
-    if (currency.toUpperCase() !== "KES" || (paymentMethod !== "paypal" && paymentMethod !== "stripe")) {
+    if (currency.toUpperCase() !== "KES" || paymentMethod !== "paypal") {
       setLiveUsdRate(null);
       return;
     }
@@ -687,7 +675,7 @@ const CheckoutContent = () => {
   const frameExtra = parseMoney(photo?.frame_price);
   const finishPrice = selectedFinish === "canvas" ? canvasExtra : frameExtra;
   const total = baseAmount + selectedSizePrice + finishPrice;
-  const shouldShowConvertedTotal = currency.toUpperCase() === "KES" && (paymentMethod === "paypal" || paymentMethod === "stripe");
+  const shouldShowConvertedTotal = currency.toUpperCase() === "KES" && paymentMethod === "paypal";
   const convertedTotalUsd = shouldShowConvertedTotal && liveUsdRate !== null
     ? Number((total * liveUsdRate).toFixed(2))
     : null;
@@ -706,7 +694,7 @@ const CheckoutContent = () => {
     if (!customerPhone.trim()) return "Enter the buyer phone number.";
     if (!hasFulfillment) {
       return deliveryType === "delivery"
-        ? "Enter the delivery address, state, and country."
+        ? "Enter the delivery address, state/province/region, and country."
         : "Select a pickup location.";
     }
     if (checkoutMode === "account" && !isLoggedIn) return "Sign in to use account checkout.";
@@ -812,23 +800,6 @@ const CheckoutContent = () => {
 
       if (orderIdText) {
         rememberOrderContact(orderIdText);
-      }
-
-      const stripeRedirectUrl = getStripeRedirectUrl(result);
-
-      if (paymentMethod === "stripe" && stripeRedirectUrl) {
-        window.location.assign(stripeRedirectUrl);
-        return;
-      }
-
-      if (paymentMethod === "stripe" && orderCreated) {
-        setStatus({
-          kind: "warning",
-          title: "Order created.",
-          body: "Your order was created, but the backend did not return a Stripe checkout URL. Please try again or contact support.",
-          orderId: orderIdText,
-        });
-        return;
       }
 
       if (orderCreated && stkResponse?.ResponseCode === "0") {
@@ -1877,13 +1848,13 @@ const CheckoutContent = () => {
                       </label>
                       <div className="field-grid two">
                         <label className="field">
-                          <span className="field-label">State</span>
+                          <span className="field-label">State / Province / Region</span>
                           <input
                             required
                             type="text"
                             value={deliveryCity}
                             onChange={(e) => setDeliveryCity(e.target.value)}
-                            placeholder="State, province, or region"
+                            placeholder="State / Province / Region"
                             autoComplete="shipping address-level1"
                             className="field-input"
                           />
@@ -1952,7 +1923,6 @@ const CheckoutContent = () => {
                     {([
                       ["paypal", "PayPal", paypalNeedsConversion ? paypalCurrency : "PayPal approval", WalletCards],
                       ["mpesa", "M-Pesa", "STK prompt", Smartphone],
-                      ["stripe", "Stripe", "Card checkout", CreditCard],
                       ["debit", "Debit", "Debit card", CreditCard],
                     ] as const).map(([method, label, badge, Icon]) => {
                       const enabled = true;

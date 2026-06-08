@@ -24,12 +24,15 @@ type TrackResponse = {
   order?: {
     id?: number | string;
     status?: TrackerStatus | string;
+    payment_status?: string;
+    payment_method?: string;
+    amount?: number;
+    currency?: string;
     created_at?: string;
     updated_at?: string;
-    photo_id?: number | string;
-    amount?: number;
     customer_email?: string;
     customer_phone?: string;
+    customer_name?: string;
     delivery_address?: {
       address_line_1?: string;
       city?: string;
@@ -54,9 +57,14 @@ const statusToUI = (s?: string | null): { label: string; kind: "success" | "warn
     case "paid":
       return { label: "Paid", kind: "success" };
     case "pending":
+    case "created":
       return { label: "Pending", kind: "warning" };
     case "failed":
-      return { label: "Failed", kind: "error" };
+    case "cancelled":
+    case "payment_failed":
+      return { label: "Payment failed", kind: "error" };
+    case "processing":
+      return { label: "Processing", kind: "neutral" };
     default:
       return { label: "Processing", kind: "neutral" };
   }
@@ -98,13 +106,19 @@ const normalizeTrackResponse = (payload: unknown): TrackResponse => {
     order: {
       id: record.id as string | number | undefined,
       status: record.status as string | undefined,
+      payment_status: record.payment_status as string | undefined,
+      payment_method: record.payment_method as string | undefined,
+      amount: record.amount as number | undefined,
+      currency: record.currency as string | undefined,
       created_at: record.created_at as string | undefined,
       updated_at: record.updated_at as string | undefined,
-      photo_id: record.photo_id as string | number | undefined,
-      amount: record.amount as number | undefined,
       customer_email: record.customer_email as string | undefined,
       customer_phone: record.customer_phone as string | undefined,
+      customer_name: record.customer_name as string | undefined,
+      delivery_address: record.delivery_address as Record<string, unknown> | undefined,
     },
+    payment_transactions: Array.isArray(record.payment_transactions) ? record.payment_transactions as PaymentTx[] : undefined,
+    tracking: record.tracking as TrackResponse["tracking"],
   };
 };
 
@@ -159,6 +173,32 @@ const CheckoutTrackerInner = () => {
   const [tick, setTick] = useState(0);
 
   const ui = useMemo(() => statusToUI(data?.order?.status), [data]);
+  const orderStatus = useMemo(() => String(data?.order?.status || data?.order?.payment_status || "unknown").toLowerCase(), [data]);
+  const canRetryPayment = useMemo(
+    () => !!orderId && ["failed", "cancelled", "payment_failed", "pending", "created"].includes(orderStatus) && orderStatus !== "paid",
+    [orderId, orderStatus],
+  );
+  const retryLink = orderId ? `/checkout?order_id=${encodeURIComponent(orderId)}` : "/checkout";
+
+  const refreshOrder = async () => {
+    if (!orderId) return;
+    setLoading(true);
+    try {
+      setError(null);
+      const json = await fetchOrderSnapshot(
+        orderId,
+        queryEmail || storedContact.email,
+        queryPhone || storedContact.phone,
+      );
+      setData(json);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Failed to load tracking";
+      setError(msg);
+      setData(null);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -190,7 +230,6 @@ const CheckoutTrackerInner = () => {
 
     run();
 
-    // Poll until we reach a terminal state (or for a limited time)
     const interval = window.setInterval(() => {
       setTick((t) => t + 1);
     }, 10000);
@@ -205,7 +244,7 @@ const CheckoutTrackerInner = () => {
     if (loading) return;
     if (!orderId) return;
 
-    const terminal = ["paid", "failed"].includes(String(data?.order?.status || "").toLowerCase());
+    const terminal = ["paid", "failed", "cancelled"].includes(String(data?.order?.status || "").toLowerCase());
     if (terminal) return;
 
     let alive = true;
@@ -250,6 +289,11 @@ const CheckoutTrackerInner = () => {
         .pill.error { border-color: rgba(248,113,113,0.22); background: rgba(248,113,113,0.07); }
         .pill.neutral { border-color: rgba(255,255,255,0.10); background: rgba(255,255,255,0.04); }
         .label { font-size:0.55rem; font-weight:900; letter-spacing:0.45em; text-transform:uppercase; color: rgba(240,240,244,0.38); }
+        .actionRow { display:flex; flex-wrap:wrap; gap:0.75rem; margin-top:1rem; }
+        .actionButton { padding:0.95rem 1.25rem; border-radius:999px; border:1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: #f0f0f4; font-weight:700; text-transform:uppercase; letter-spacing:0.18em; cursor:pointer; transition: transform 0.15s, background 0.15s; }
+        .actionButton:hover:not(:disabled) { background: rgba(255,255,255,0.12); transform: translateY(-1px); }
+        .actionButton:disabled { opacity:0.4; cursor:not-allowed; }
+        .secondaryButton { background: rgba(110,231,183,0.12); border-color: rgba(110,231,183,0.22); color:#c7f5e6; }
         .value { font-family: 'Playfair Display', Georgia, serif; font-size: 1.9rem; font-style: italic; margin-top: 0.4rem; color: rgba(240,240,244,0.95); }
         .grid { display:grid; grid-template-columns: 1fr; gap: 1.2rem; }
         @media(min-width: 900px){ .grid { grid-template-columns: 1fr 360px; } }
@@ -303,6 +347,22 @@ const CheckoutTrackerInner = () => {
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="actionRow">
+          <button
+            type="button"
+            className="actionButton"
+            onClick={refreshOrder}
+            disabled={loading || !orderId}
+          >
+            Refresh status
+          </button>
+          {canRetryPayment && (
+            <Link href={retryLink} className="actionButton secondaryButton">
+              Retry payment
+            </Link>
+          )}
         </div>
 
         <div className="grid" style={{ marginTop: "1.5rem" }}>
@@ -376,6 +436,48 @@ const CheckoutTrackerInner = () => {
             </div>
 
             <div className="row">
+              <div className="k">Payment method</div>
+              <div className="v">
+                {data?.order?.payment_method || <span className="muted">—</span>}
+              </div>
+            </div>
+
+            <div className="row">
+              <div className="k">Order total</div>
+              <div className="v">
+                {typeof data?.order?.amount === "number" ? (
+                  <span>{(data.order.currency || "KES").toUpperCase()} {data.order.amount.toLocaleString()}</span>
+                ) : (
+                  <span className="muted">—</span>
+                )}
+              </div>
+            </div>
+
+            <div className="row">
+              <div className="k">Customer</div>
+              <div className="v">
+                {data?.order?.customer_name ? (
+                  <span>{data.order.customer_name}</span>
+                ) : data?.order?.customer_email ? (
+                  <span>{data.order.customer_email}</span>
+                ) : (
+                  <span className="muted">—</span>
+                )}
+              </div>
+            </div>
+
+            <div className="row">
+              <div className="k">Contact</div>
+              <div className="v">
+                {data?.order?.customer_phone ? (
+                  <span>{data.order.customer_phone}</span>
+                ) : (
+                  <span className="muted">—</span>
+                )}
+              </div>
+            </div>
+
+            <div className="row">
               <div className="k">Delivery address</div>
               <div className="v">
                 {data?.order?.delivery_address ? (
@@ -403,6 +505,20 @@ const CheckoutTrackerInner = () => {
               <div className="k">Latest receipt</div>
               <div className="v">
                 {data?.payment_transactions?.[0]?.receipt_number ? data.payment_transactions[0].receipt_number : <span className="muted">—</span>}
+              </div>
+            </div>
+
+            <div className="row">
+              <div className="k">Transaction code</div>
+              <div className="v">
+                {data?.payment_transactions?.[0]?.result_code ? data.payment_transactions[0].result_code : <span className="muted">—</span>}
+              </div>
+            </div>
+
+            <div className="row">
+              <div className="k">Last payment update</div>
+              <div className="v">
+                {data?.payment_transactions?.[0]?.created_at ? new Date(data.payment_transactions[0].created_at).toLocaleString() : <span className="muted">—</span>}
               </div>
             </div>
 
