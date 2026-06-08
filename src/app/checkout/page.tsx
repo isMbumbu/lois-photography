@@ -1921,7 +1921,7 @@ const CheckoutContent = () => {
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
                     {([
-                      ["paypal", "PayPal", paypalNeedsConversion ? paypalCurrency : "PayPal approval", WalletCards],
+                      ["paypal", "PayPal / Debit card", paypalNeedsConversion ? paypalCurrency : "PayPal approval", WalletCards],
                       ["mpesa", "M-Pesa", "STK prompt", Smartphone],
                     ] as const).map(([method, label, badge, Icon]) => {
                       const enabled = true;
