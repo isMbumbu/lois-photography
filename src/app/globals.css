@@ -3,6 +3,8 @@
 /* Theme is driven by data-theme on <html> (set before paint in layout.tsx),
    so `dark:` utilities follow the site toggle rather than only the OS. */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+/* For dark-first pages: `light:` overrides sit beside the original classes. */
+@custom-variant light (&:where([data-theme=light], [data-theme=light] *));
 
 :root {
   --background: #F9F8F3;

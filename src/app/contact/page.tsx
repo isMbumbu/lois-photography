@@ -45,9 +45,9 @@ const InquiriesPage = () => {
   };
 
   return (
-    <main className="min-h-screen bg-[#050505] text-white selection:bg-white selection:text-black flex flex-col justify-between relative overflow-hidden">
+    <main className="min-h-screen bg-[#050505] light:bg-[#F9F8F3] text-white light:text-[#1A1A1A] selection:bg-white light:selection:bg-[#1A1A1A] selection:text-black light:selection:text-white flex flex-col justify-between relative overflow-hidden">
       {/* Visual Texture */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,#1a1a1a,transparent)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,#1a1a1a,transparent)] light:bg-[radial-gradient(circle_at_50%_-20%,#ECE7DC,transparent)] pointer-events-none" />
 
       {/* Nav Spacer */}
       <div className="h-24 md:h-32 w-full shrink-0" />
@@ -66,7 +66,7 @@ const InquiriesPage = () => {
               {/* Sidebar Header */}
               <div className="lg:col-span-4 space-y-8">
                 <motion.div variants={itemVariants} className="space-y-4">
-                  <span className="text-[10px] font-black tracking-[0.6em] text-white/30 uppercase block">
+                  <span className="text-[10px] font-black tracking-[0.6em] text-white/30 light:text-black/30 uppercase block">
                     Contact // Index
                   </span>
                   <h1 className="font-serif text-7xl md:text-8xl italic tracking-tighter leading-[0.8] block">
@@ -74,9 +74,9 @@ const InquiriesPage = () => {
                   </h1>
                 </motion.div>
                 
-                <motion.div variants={itemVariants} className="h-px w-12 bg-white/20" />
+                <motion.div variants={itemVariants} className="h-px w-12 bg-white/20 light:bg-black/20" />
                 
-                <motion.p variants={itemVariants} className="text-[9px] leading-relaxed uppercase tracking-[0.4em] text-white/40 max-w-[240px]">
+                <motion.p variants={itemVariants} className="text-[9px] leading-relaxed uppercase tracking-[0.4em] text-white/40 light:text-black/40 max-w-[240px]">
                   Archiving your vision through digital acquisition. Expect a manifestation within 48 hours.
                 </motion.p>
               </div>
@@ -105,9 +105,9 @@ const InquiriesPage = () => {
                 </div>
 
                 <div className="group space-y-4">
-                  <div className="flex justify-between items-end border-b border-white/10 group-focus-within:border-white transition-colors duration-700">
+                  <div className="flex justify-between items-end border-b border-white/10 light:border-black/10 group-focus-within:border-white light:group-focus-within:border-[#1A1A1A] transition-colors duration-700">
                     <div className="space-y-4 w-full">
-                        <label className="text-[9px] uppercase tracking-[0.4em] text-white/20 font-bold group-focus-within:text-white transition-colors">
+                        <label className="text-[9px] uppercase tracking-[0.4em] text-white/20 light:text-black/20 font-bold group-focus-within:text-white light:group-focus-within:text-[#1A1A1A] transition-colors">
                         03. The Concept
                         </label>
                         <textarea 
@@ -116,22 +116,22 @@ const InquiriesPage = () => {
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
                         placeholder="Detail the scope of your request..."
-                        className="w-full bg-transparent py-4 outline-none font-serif text-2xl md:text-3xl italic placeholder:text-white/[0.03] resize-none min-h-[60px]"
+                        className="w-full bg-transparent py-4 outline-none font-serif text-2xl md:text-3xl italic placeholder:text-white/[0.03] light:placeholder:text-black/[0.03] resize-none min-h-[60px]"
                         />
                     </div>
-                    <Plus size={16} className="mb-6 text-white/20 group-focus-within:rotate-90 group-focus-within:text-white transition-all duration-700" />
+                    <Plus size={16} className="mb-6 text-white/20 light:text-black/20 group-focus-within:rotate-90 group-focus-within:text-white light:group-focus-within:text-[#1A1A1A] transition-all duration-700" />
                   </div>
                 </div>
 
                 <div className="flex items-center gap-10 group">
                   <button 
                     type="submit"
-                    className="relative px-14 py-6 border border-white/10 rounded-full overflow-hidden transition-all duration-1000 hover:border-white/40"
+                    className="relative px-14 py-6 border border-white/10 light:border-black/10 rounded-full overflow-hidden transition-all duration-1000 hover:border-white/40 light:hover:border-black/40"
                   >
-                    <span className="relative z-10 text-[10px] uppercase tracking-[0.5em] font-black group-hover:text-black transition-colors duration-500">
+                    <span className="relative z-10 text-[10px] uppercase tracking-[0.5em] font-black group-hover:text-black light:group-hover:text-white transition-colors duration-500">
                       Transmit Data
                     </span>
-                    <div className="absolute inset-0 bg-white translate-y-full group-hover:translate-y-0 transition-transform duration-[600px] ease-[0.16, 1, 0.3, 1]" />
+                    <div className="absolute inset-0 bg-white light:bg-[#1A1A1A] translate-y-full group-hover:translate-y-0 transition-transform duration-[600px] ease-[0.16, 1, 0.3, 1]" />
                   </button>
                   <div className="hidden md:flex items-center gap-4 opacity-20 group-hover:opacity-100 transition-opacity duration-700">
                     <span className="text-[8px] uppercase tracking-[0.4em]">Ready</span>
@@ -153,11 +153,11 @@ const InquiriesPage = () => {
             <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
             <p className="text-[8px] uppercase tracking-[0.8em] font-bold">Systems Active</p>
           </div>
-          <p className="text-[7px] uppercase tracking-[0.5em] text-white/20">ISOI LUSEKA © 2026</p>
+          <p className="text-[7px] uppercase tracking-[0.5em] text-white/20 light:text-black/20">ISOI LUSEKA © 2026</p>
         </div>
         <div className="text-right">
           <p className="text-[8px] uppercase tracking-[0.8em] font-bold">Nairobi // KE</p>
-          <p className="text-[7px] uppercase tracking-[0.5em] text-white/20">36.8219° E, 1.2921° S</p>
+          <p className="text-[7px] uppercase tracking-[0.5em] text-white/20 light:text-black/20">36.8219° E, 1.2921° S</p>
         </div>
       </footer>
     </main>
@@ -168,12 +168,12 @@ const InquiriesPage = () => {
 
 const FormField = ({ label, ...props }: any) => (
   <div className="group space-y-4">
-    <label className="text-[9px] uppercase tracking-[0.4em] text-white/20 font-bold group-focus-within:text-white transition-colors">
+    <label className="text-[9px] uppercase tracking-[0.4em] text-white/20 light:text-black/20 font-bold group-focus-within:text-white light:group-focus-within:text-[#1A1A1A] transition-colors">
       {label}
     </label>
     <input 
       {...props}
-      className="w-full bg-transparent border-b border-white/10 py-4 outline-none focus:border-white transition-all duration-700 font-serif text-2xl italic placeholder:text-white/[0.03]"
+      className="w-full bg-transparent border-b border-white/10 light:border-black/10 py-4 outline-none focus:border-white light:focus:border-[#1A1A1A] transition-all duration-700 font-serif text-2xl italic placeholder:text-white/[0.03] light:placeholder:text-black/[0.03]"
     />
   </div>
 );
@@ -189,14 +189,14 @@ const SuccessState = ({ onReset }: { onReset: () => void }) => (
         initial={{ scale: 0, rotate: -45 }}
         animate={{ scale: 1, rotate: 0 }}
         transition={{ type: "spring", damping: 15, stiffness: 100 }}
-        className="w-24 h-24 border border-white/10 rounded-full flex items-center justify-center mx-auto bg-white/[0.02]"
+        className="w-24 h-24 border border-white/10 light:border-black/10 rounded-full flex items-center justify-center mx-auto bg-white/[0.02] light:bg-black/[0.02]"
       >
          <Check size={32} strokeWidth={1} />
       </motion.div>
     </div>
     <div className="space-y-8">
       <h2 className="font-serif text-6xl md:text-8xl italic tracking-tighter leading-none">Archived.</h2>
-      <p className="text-[10px] uppercase tracking-[0.8em] text-white/30 leading-loose max-w-md mx-auto">
+      <p className="text-[10px] uppercase tracking-[0.8em] text-white/30 light:text-black/30 leading-loose max-w-md mx-auto">
         Your inquiry has been successfully logged into the terminal.
       </p>
     </div>
@@ -204,8 +204,8 @@ const SuccessState = ({ onReset }: { onReset: () => void }) => (
       onClick={onReset} 
       className="group inline-flex flex-col items-center gap-4 pt-12"
     >
-      <span className="text-[8px] uppercase tracking-[0.6em] text-white/20 group-hover:text-white transition-colors">Terminate & Restart</span>
-      <div className="w-px h-12 bg-white/10 group-hover:h-20 group-hover:bg-white transition-all duration-700" />
+      <span className="text-[8px] uppercase tracking-[0.6em] text-white/20 light:text-black/20 group-hover:text-white light:group-hover:text-[#1A1A1A] transition-colors">Terminate & Restart</span>
+      <div className="w-px h-12 bg-white/10 light:bg-black/10 group-hover:h-20 group-hover:bg-white light:group-hover:bg-[#1A1A1A] transition-all duration-700" />
     </button>
   </motion.div>
 );

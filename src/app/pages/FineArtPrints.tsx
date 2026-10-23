@@ -309,6 +309,14 @@ const FineArtPrints: React.FC = () => {
         .fap-eyebrow__line { display: block; width: 24px; height: 1px; background: rgba(255,255,255,0.3); }
         .fap-eyebrow__text { font-size: 10px; text-transform: uppercase; letter-spacing: 3px; opacity: 0.4; }
 
+        :global([data-theme="light"]) .fap-section { background: #EFECE6; color: #1A1A1A; }
+        :global([data-theme="light"]) .fap-matte { background: #FFFFFF; box-shadow: 0 50px 100px -30px rgba(0,0,0,0.25); }
+        :global([data-theme="light"]) .fap-dot { background: rgba(26,26,26,0.2); }
+        :global([data-theme="light"]) .fap-dot.is-active { background: #1A1A1A; }
+        :global([data-theme="light"]) .fap-dot--ghost { background: rgba(26,26,26,0.08); }
+        :global([data-theme="light"]) .fap-eyebrow__line,
+        :global([data-theme="light"]) .fap-rule { background: rgba(26,26,26,0.3); }
+
         .fap-headline { font-size: 4rem; font-family: serif; line-height: 1; margin: 1rem 0; }
         .fap-headline em { font-style: italic; opacity: 0.5; }
         .fap-rule { height: 1px; width: 40px; background: rgba(255,255,255,0.2); margin: 2rem 0; }

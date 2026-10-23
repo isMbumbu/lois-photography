@@ -72,7 +72,7 @@ const statusToUI = (s?: string | null): { label: string; kind: "success" | "warn
 
 export default function CheckoutTrackerPage() {
   return (
-    <Suspense fallback={<div className="min-h-[100svh] bg-[#060608]" />}>
+    <Suspense fallback={<div className="min-h-[100svh] bg-[#060608] light:bg-[#F9F8F3]" />}>
       <CheckoutTrackerInner />
     </Suspense>
   );
@@ -273,41 +273,43 @@ const CheckoutTrackerInner = () => {
   const updatedAt = data?.order?.updated_at;
 
   return (
-    <div className="min-h-[100svh] bg-[#060608] text-[#f0f0f4]">
+    <div className="min-h-[100svh] bg-[#060608] light:bg-[#F9F8F3] text-[#f0f0f4] light:text-[#1A1A1A]">
       <ScrollSignal label="Track" />
       <style jsx>{`
+        :global(:root) { --tk-ink: 240,240,244; --tk-card: rgba(13,13,16,0.88); --tk-ok: #c7f5e6; }
+        :global([data-theme="light"]) { --tk-ink: 26,26,26; --tk-card: #FFFFFF; --tk-ok: #047857; }
         .wrap { padding: 7rem 1.5rem 5rem; max-width: 980px; margin: 0 auto; }
-        .card { border: 1px solid rgba(255,255,255,0.08); background: rgba(13,13,16,0.88); border-radius: 2px; }
+        .card { border: 1px solid rgba(var(--tk-ink),0.08); background: var(--tk-card); border-radius: 2px; }
         .top { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom: 2.5rem; }
-        .back { color: rgba(240,240,244,0.38); text-decoration:none; font-weight:800; letter-spacing:0.42em; text-transform:uppercase; font-size:0.6rem; display:flex; align-items:center; gap:0.5rem; }
-        .back:hover { color: rgba(240,240,244,0.85); }
+        .back { color: rgba(var(--tk-ink),0.38); text-decoration:none; font-weight:800; letter-spacing:0.42em; text-transform:uppercase; font-size:0.6rem; display:flex; align-items:center; gap:0.5rem; }
+        .back:hover { color: rgba(var(--tk-ink),0.85); }
         .title { font-family: 'Playfair Display', Georgia, serif; font-size: clamp(2.4rem, 5vw, 4.2rem); font-style: italic; letter-spacing:-0.02em; margin: 0.25rem 0 0; }
         .status { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin-top:1rem; }
-        .pill { padding: 0.9rem 1.1rem; border-radius: 2px; border: 1px solid rgba(255,255,255,0.08); }
+        .pill { padding: 0.9rem 1.1rem; border-radius: 2px; border: 1px solid rgba(var(--tk-ink),0.08); }
         .pill.success { border-color: rgba(52,211,153,0.22); background: rgba(52,211,153,0.08); }
         .pill.warning { border-color: rgba(251,191,36,0.22); background: rgba(251,191,36,0.07); }
         .pill.error { border-color: rgba(248,113,113,0.22); background: rgba(248,113,113,0.07); }
-        .pill.neutral { border-color: rgba(255,255,255,0.10); background: rgba(255,255,255,0.04); }
-        .label { font-size:0.55rem; font-weight:900; letter-spacing:0.45em; text-transform:uppercase; color: rgba(240,240,244,0.38); }
+        .pill.neutral { border-color: rgba(var(--tk-ink),0.10); background: rgba(var(--tk-ink),0.04); }
+        .label { font-size:0.55rem; font-weight:900; letter-spacing:0.45em; text-transform:uppercase; color: rgba(var(--tk-ink),0.38); }
         .actionRow { display:flex; flex-wrap:wrap; gap:0.75rem; margin-top:1rem; }
-        .actionButton { padding:0.95rem 1.25rem; border-radius:999px; border:1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: #f0f0f4; font-weight:700; text-transform:uppercase; letter-spacing:0.18em; cursor:pointer; transition: transform 0.15s, background 0.15s; }
-        .actionButton:hover:not(:disabled) { background: rgba(255,255,255,0.12); transform: translateY(-1px); }
+        .actionButton { padding:0.95rem 1.25rem; border-radius:999px; border:1px solid rgba(var(--tk-ink),0.12); background: rgba(var(--tk-ink),0.06); color: rgb(var(--tk-ink)); font-weight:700; text-transform:uppercase; letter-spacing:0.18em; cursor:pointer; transition: transform 0.15s, background 0.15s; }
+        .actionButton:hover:not(:disabled) { background: rgba(var(--tk-ink),0.12); transform: translateY(-1px); }
         .actionButton:disabled { opacity:0.4; cursor:not-allowed; }
-        .secondaryButton { background: rgba(110,231,183,0.12); border-color: rgba(110,231,183,0.22); color:#c7f5e6; }
-        .value { font-family: 'Playfair Display', Georgia, serif; font-size: 1.9rem; font-style: italic; margin-top: 0.4rem; color: rgba(240,240,244,0.95); }
+        .secondaryButton { background: rgba(110,231,183,0.12); border-color: rgba(110,231,183,0.22); color: var(--tk-ok); }
+        .value { font-family: 'Playfair Display', Georgia, serif; font-size: 1.9rem; font-style: italic; margin-top: 0.4rem; color: rgba(var(--tk-ink),0.95); }
         .grid { display:grid; grid-template-columns: 1fr; gap: 1.2rem; }
         @media(min-width: 900px){ .grid { grid-template-columns: 1fr 360px; } }
         .section { padding: 1.4rem 1.5rem; }
-        .row { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; padding: 0.7rem 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .row { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; padding: 0.7rem 0; border-bottom: 1px solid rgba(var(--tk-ink),0.06); }
         .row:last-child { border-bottom:none; }
-        .k { font-size:0.6rem; letter-spacing:0.4em; text-transform:uppercase; font-weight:900; color: rgba(240,240,244,0.30); }
-        .v { font-size:0.9rem; color: rgba(240,240,244,0.78); }
-        .timelineItem { padding: 0.85rem 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .k { font-size:0.6rem; letter-spacing:0.4em; text-transform:uppercase; font-weight:900; color: rgba(var(--tk-ink),0.30); }
+        .v { font-size:0.9rem; color: rgba(var(--tk-ink),0.78); }
+        .timelineItem { padding: 0.85rem 0; border-bottom: 1px solid rgba(var(--tk-ink),0.06); }
         .timelineItem:last-child { border-bottom:none; }
         .tlTop { display:flex; justify-content:space-between; gap:1rem; }
-        .tlLabel { font-weight:900; letter-spacing:0.25em; text-transform:uppercase; font-size:0.65rem; color: rgba(240,240,244,0.72); }
-        .tlAt { color: rgba(240,240,244,0.32); font-size:0.7rem; font-weight:700; }
-        .muted { color: rgba(240,240,244,0.38); }
+        .tlLabel { font-weight:900; letter-spacing:0.25em; text-transform:uppercase; font-size:0.65rem; color: rgba(var(--tk-ink),0.72); }
+        .tlAt { color: rgba(var(--tk-ink),0.32); font-size:0.7rem; font-weight:700; }
+        .muted { color: rgba(var(--tk-ink),0.38); }
         .errorBox { border-color: rgba(248,113,113,0.22); background: rgba(248,113,113,0.07); padding: 1.1rem 1.25rem; border-radius: 2px; display:flex; gap:0.8rem; align-items:flex-start; }
       `}</style>
 
@@ -522,7 +524,7 @@ const CheckoutTrackerInner = () => {
               </div>
             </div>
 
-            <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.06)" }} className="muted">
+            <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid rgba(var(--tk-ink),0.06)" }} className="muted">
               Tip: keep this page open during confirmation.
             </div>
           </div>

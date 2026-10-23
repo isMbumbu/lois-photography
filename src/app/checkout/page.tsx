@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import SmartImage from "@/components/SmartImage";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -269,12 +269,11 @@ const ProtectedImage = ({
   alt: string;
 }) => (
   <div className="protected-image-wrapper">
-    <Image
+    <SmartImage
       src={src}
       alt={alt}
       fill
       priority
-      unoptimized
       draggable={false}
       sizes="(max-width: 1023px) 100vw, 58vw"
       className="object-contain p-6"
@@ -960,8 +959,8 @@ const CheckoutContent = () => {
           --bg:        #060608;
           --surface:   #0d0d10;
           --surface2:  #13131a;
-          --border:    rgba(255,255,255,0.08);
-          --border-hi: rgba(255,255,255,0.22);
+          --border:    rgba(var(--ink),0.08);
+          --border-hi: rgba(var(--ink),0.22);
           --text:      #f0f0f4;
           --muted:     rgba(240,240,244,0.38);
           --dim:       rgba(240,240,244,0.18);
@@ -975,6 +974,30 @@ const CheckoutContent = () => {
           --err:       rgba(248,113,113,0.07);
           --err-b:     rgba(248,113,113,0.22);
           --radius:    2px;
+          --ink:       255,255,255;
+          --frame-top: #121217;
+          --frame-bottom: #09090c;
+          --ok-text:   #6ee7b7;
+          --warn-text: #fbbf24;
+        }
+
+        [data-theme="light"] {
+          --bg:        #F9F8F3;
+          --surface:   #FFFFFF;
+          --surface2:  #F1EEE7;
+          --border:    rgba(26,26,26,0.10);
+          --border-hi: rgba(26,26,26,0.28);
+          --text:      #1A1A1A;
+          --muted:     rgba(26,26,26,0.55);
+          --dim:       rgba(26,26,26,0.32);
+          --gold:      #9A7A45;
+          --gold-dim:  rgba(154,122,69,0.10);
+          --gold-line: rgba(154,122,69,0.30);
+          --ink:       26,26,26;
+          --frame-top: #FFFFFF;
+          --frame-bottom: #F1EEE7;
+          --ok-text:   #047857;
+          --warn-text: #B45309;
         }
 
         /* ── Image protection ───────────────────────────────────────── */
@@ -997,7 +1020,7 @@ const CheckoutContent = () => {
         .co-page {
           min-height: 100svh;
           background: radial-gradient(circle at top left, rgba(201,169,110,0.16), transparent 24%),
-                      radial-gradient(circle at bottom right, rgba(255,255,255,0.08), transparent 26%),
+                      radial-gradient(circle at bottom right, rgba(var(--ink),0.08), transparent 26%),
                       var(--bg);
           color: var(--text);
           padding-top: 6rem;
@@ -1019,7 +1042,7 @@ const CheckoutContent = () => {
           margin-bottom: 3.25rem;
           gap: 1rem;
           padding-bottom: 1rem;
-          border-bottom: 1px solid rgba(255,255,255,0.08);
+          border-bottom: 1px solid rgba(var(--ink),0.08);
         }
         .co-back {
           display: inline-flex;
@@ -1059,10 +1082,10 @@ const CheckoutContent = () => {
         .co-img-frame {
           position: relative;
           aspect-ratio: 4/3;
-          background: linear-gradient(180deg, #121217, #09090c);
+          background: linear-gradient(180deg, var(--frame-top), var(--frame-bottom));
           overflow: hidden;
           border-radius: 20px;
-          box-shadow: 0 30px 80px -50px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(255,255,255,0.08);
+          box-shadow: 0 30px 80px -50px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(var(--ink),0.08);
         }
         /* Decorative corner accents */
         .co-img-frame::before,
@@ -1126,7 +1149,7 @@ const CheckoutContent = () => {
           font-size: 0.78rem;
           color: var(--muted);
         }
-        .co-status-value.available { color: #6ee7b7; }
+        .co-status-value.available { color: var(--ok-text); }
 
         /* ── Right: sidebar ─────────────────────────────────────────── */
         .co-aside {
@@ -1179,7 +1202,7 @@ const CheckoutContent = () => {
           gap: 0.7rem 1rem;
           padding: 1rem 1.1rem;
           border: 1px solid var(--border);
-          background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+          background: linear-gradient(180deg, rgba(var(--ink),0.03), rgba(var(--ink),0.01));
           cursor: pointer;
           text-align: left;
           transition: border-color 0.18s, background 0.18s, transform 0.18s, opacity 0.18s;
@@ -1243,7 +1266,7 @@ const CheckoutContent = () => {
           min-height: 108px;
           padding: 1.15rem 1.3rem;
           border: 1px solid var(--border);
-          background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+          background: linear-gradient(180deg, rgba(var(--ink),0.03), rgba(var(--ink),0.01));
           cursor: pointer;
           transition: border-color 0.18s, background 0.18s, transform 0.18s, color 0.18s;
           text-align: left;
@@ -1277,8 +1300,8 @@ const CheckoutContent = () => {
 
         /* ── Price summary ──────────────────────────────────────────── */
         .price-box {
-          background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
-          border: 1px solid rgba(255,255,255,0.08);
+          background: linear-gradient(180deg, rgba(var(--ink),0.04), rgba(var(--ink),0.01));
+          border: 1px solid rgba(var(--ink),0.08);
           padding: 1.6rem 1.7rem;
           display: flex;
           flex-direction: column;
@@ -1320,10 +1343,10 @@ const CheckoutContent = () => {
         .mode-toggle {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          border: 1px solid rgba(255,255,255,0.08);
+          border: 1px solid rgba(var(--ink),0.08);
           overflow: hidden;
           border-radius: 18px;
-          background: rgba(255,255,255,0.03);
+          background: rgba(var(--ink),0.03);
         }
         .mode-btn {
           padding: 0.8rem;
@@ -1351,8 +1374,8 @@ const CheckoutContent = () => {
         }
         .field-input {
           width: 100%;
-          background: rgba(255,255,255,0.03);
-          border: 1px solid rgba(255,255,255,0.08);
+          background: rgba(var(--ink),0.03);
+          border: 1px solid rgba(var(--ink),0.08);
           color: var(--text);
           padding: 1rem 1.1rem;
           font-size: 0.9rem;
@@ -1373,8 +1396,8 @@ const CheckoutContent = () => {
           justify-content: space-between;
           gap: 1rem;
           padding: 1rem 1.1rem;
-          border: 1px solid rgba(255,255,255,0.08);
-          background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(var(--ink),0.08);
+          background: rgba(var(--ink),0.03);
           cursor: pointer;
           transition: border-color 0.18s, background 0.18s, transform 0.18s;
           text-align: left;
@@ -1382,8 +1405,8 @@ const CheckoutContent = () => {
           box-shadow: 0 20px 45px -35px rgba(0,0,0,0.5);
         }
         .pay-option:hover:not(:disabled):not(.active) {
-          border-color: rgba(255,255,255,0.16);
-          background: rgba(255,255,255,0.06);
+          border-color: rgba(var(--ink),0.16);
+          background: rgba(var(--ink),0.06);
           transform: translateY(-1px);
         }
         .pay-option:hover:not(:disabled):not(.active) {
@@ -1434,8 +1457,8 @@ const CheckoutContent = () => {
           gap: 0.85rem;
           min-height: 74px;
           padding: 1rem;
-          border: 1px solid rgba(255,255,255,0.08);
-          background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(var(--ink),0.08);
+          background: rgba(var(--ink),0.03);
           color: var(--muted);
           text-align: left;
           cursor: pointer;
@@ -1443,8 +1466,8 @@ const CheckoutContent = () => {
           border-radius: 16px;
         }
         .fulfillment-card:hover:not(.active) {
-          border-color: rgba(255,255,255,0.16);
-          background: rgba(255,255,255,0.06);
+          border-color: rgba(var(--ink),0.16);
+          background: rgba(var(--ink),0.06);
           transform: translateY(-1px);
         }
         .fulfillment-card.active {
@@ -1488,8 +1511,8 @@ const CheckoutContent = () => {
         .status-banner.warning { border-color: var(--warn-b); background: var(--warn); }
         .status-banner.error   { border-color: var(--err-b); background: var(--err); }
         .status-inner { display: flex; gap: 0.85rem; }
-        .status-icon-success { color: #6ee7b7; margin-top: 2px; flex-shrink: 0; }
-        .status-icon-other   { color: #fbbf24; margin-top: 2px; flex-shrink: 0; }
+        .status-icon-success { color: var(--ok-text); margin-top: 2px; flex-shrink: 0; }
+        .status-icon-other   { color: var(--warn-text); margin-top: 2px; flex-shrink: 0; }
         .status-title {
           font-size: 0.6rem;
           font-weight: 800;
@@ -2013,7 +2036,7 @@ const CheckoutContent = () => {
 
 const CheckoutPage = () => (
   <>
-    <Suspense fallback={<div style={{ minHeight: "100svh", background: "#060608" }} />}>
+    <Suspense fallback={<div style={{ minHeight: "100svh", background: "var(--background)" }} />}>
       <CheckoutContent />
     </Suspense>
   </>
