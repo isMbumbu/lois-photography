@@ -4,6 +4,7 @@ import "./globals.css";
 import StoreProvider from "@/lib/StoreProvider"; 
 import Navbar from "@/components/Navbar"; // Import your Navbar
 import CartSidebar from "@/components/CartSidebar"; // Import your Sidebar
+import { themeInitScript } from "@/lib/themeScript";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -21,7 +22,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <link rel="preconnect" href="https://api.isoi-photography.co.ke" crossOrigin="anonymous" />
+      </head>
       <body className={inter.className}>
         <StoreProvider>
           {/* These must be INSIDE StoreProvider so they can 

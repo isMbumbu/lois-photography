@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
-import Image from "next/image";
+import SmartImage from "@/components/SmartImage";
 import Link from "next/link";
 import { ChevronLeft, Plus, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -100,8 +100,8 @@ const FromTheField: React.FC = () => {
 
   const SkeletonCard = () => (
     <div className="min-w-[80vw] md:min-w-[42vw] lg:min-w-[35vw] flex-shrink-0">
-      <div className="aspect-[4/5] md:aspect-[3/4] p-4 bg-white border border-black/[0.03] shadow-sm">
-        <div className="w-full h-full bg-[#EFECE6] relative overflow-hidden">
+      <div className="aspect-[4/5] md:aspect-[3/4] p-4 bg-white border border-black/[0.03] shadow-sm dark:bg-[#141414] dark:border-white/5">
+        <div className="w-full h-full bg-[#EFECE6] dark:bg-[#1C1C1C] relative overflow-hidden">
           {/* Shimmer Effect */}
           <motion.div 
             initial={{ x: "-100%" }}
@@ -115,7 +115,7 @@ const FromTheField: React.FC = () => {
   );
 
   return (
-    <section className="bg-[#F9F8F3] py-24 md:py-44 overflow-hidden border-t border-black/5">
+    <section className="bg-[#F9F8F3] dark:bg-[#0A0A0A] py-24 md:py-44 overflow-hidden border-t border-black/5 dark:border-white/5">
       <header className="max-w-screen-2xl mx-auto px-8 md:px-20 mb-12 md:mb-24 flex flex-col md:flex-row justify-between items-start md:items-end gap-10">
         <motion.div 
           initial={{ opacity: 0, x: -20 }}
@@ -124,10 +124,10 @@ const FromTheField: React.FC = () => {
           className="space-y-6"
         >
           <div className="flex items-center gap-3">
-             <span className="w-10 h-[1px] bg-black/20"></span>
-             <span className="text-[9px] tracking-[0.4em] uppercase font-bold text-black/40">The Archives</span>
+             <span className="w-10 h-[1px] bg-black/20 dark:bg-white/20"></span>
+             <span className="text-[9px] tracking-[0.4em] uppercase font-bold text-black/40 dark:text-white/40">The Archives</span>
           </div>
-          <h2 className="font-serif text-4xl md:text-6xl tracking-tighter text-black leading-none font-bold">
+          <h2 className="font-serif text-4xl md:text-6xl tracking-tighter text-black dark:text-white leading-none font-bold">
             Curated <span className="italic font-light opacity-80">Collections</span>
           </h2>
         </motion.div>
@@ -135,10 +135,10 @@ const FromTheField: React.FC = () => {
 
       <div className="relative group/section">
         <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 z-40 flex justify-between px-10 pointer-events-none">
-          <button onClick={() => scroll("left")} className="p-6 bg-white/80 backdrop-blur-xl border border-black/5 hover:bg-black hover:text-white transition-all rounded-full pointer-events-auto shadow-xl opacity-0 group-hover/section:opacity-100 hidden lg:flex">
+          <button onClick={() => scroll("left")} className="p-6 bg-white/80 backdrop-blur-xl border border-black/5 hover:bg-black hover:text-white dark:bg-black/60 dark:border-white/10 dark:text-white dark:hover:bg-white dark:hover:text-black transition-all rounded-full pointer-events-auto shadow-xl opacity-0 group-hover/section:opacity-100 hidden lg:flex">
             <ChevronLeft size={20} strokeWidth={1} />
           </button>
-          <button onClick={() => scroll("right")} className="p-6 bg-white/80 backdrop-blur-xl border border-black/5 hover:bg-black hover:text-white transition-all rounded-full pointer-events-auto shadow-xl opacity-0 group-hover/section:opacity-100 hidden lg:flex">
+          <button onClick={() => scroll("right")} className="p-6 bg-white/80 backdrop-blur-xl border border-black/5 hover:bg-black hover:text-white dark:bg-black/60 dark:border-white/10 dark:text-white dark:hover:bg-white dark:hover:text-black transition-all rounded-full pointer-events-auto shadow-xl opacity-0 group-hover/section:opacity-100 hidden lg:flex">
             <Plus size={20} strokeWidth={1} className="rotate-45" /> 
           </button>
         </div>
@@ -161,9 +161,9 @@ const FromTheField: React.FC = () => {
       </div>
 
       <div className="max-w-screen-2xl mx-auto px-8 md:px-20 mt-12 flex items-center gap-6">
-         <div className="h-[1px] flex-1 bg-black/5 relative">
+         <div className="h-[1px] flex-1 bg-black/5 dark:bg-white/10 relative">
             <motion.div 
-              className="absolute inset-y-0 left-0 bg-black/40" 
+              className="absolute inset-y-0 left-0 bg-black/40 dark:bg-white/40" 
               animate={{ width: `${scrollProgress}%` }}
               transition={{ type: "spring", stiffness: 50, damping: 20 }}
             />
@@ -191,13 +191,14 @@ const CollectionItem = ({ col, index }: { col: Collection, index: number }) => {
         href={`/pages/gallery?category=${encodeURIComponent(col.id)}`}
         className="group/card block relative z-10 no-underline"
       >
-        <div className="aspect-[4/5] md:aspect-[3/4] relative p-4 bg-white border border-black/[0.03] shadow-xl transition-all duration-700 group-hover/card:shadow-2xl group-hover/card:-translate-y-4">
-          <div className="relative w-full h-full overflow-hidden bg-[#F2F1ED]">
-            <Image 
+        <div className="aspect-[4/5] md:aspect-[3/4] relative p-4 bg-white border border-black/[0.03] shadow-xl dark:bg-[#141414] dark:border-white/5 transition-all duration-700 group-hover/card:shadow-2xl group-hover/card:-translate-y-4">
+          <div className="relative w-full h-full overflow-hidden bg-[#F2F1ED] dark:bg-[#1C1C1C]">
+            <SmartImage 
               src={col.image} 
               alt={col.title} 
               fill 
               sizes="(max-width: 767px) 80vw, (max-width: 1023px) 42vw, 35vw"
+              loading="eager"
               onLoad={() => setIsLoaded(true)}
               className={`
                 object-cover transition-all duration-[1.8s] ease-out 
@@ -213,21 +214,21 @@ const CollectionItem = ({ col, index }: { col: Collection, index: number }) => {
                 </span>
             </div>
           </div>
-          <div className="absolute -left-5 top-12 rotate-180 [writing-mode:vertical-lr] text-[7px] tracking-[0.6em] text-black/10 font-bold uppercase">
+          <div className="absolute -left-5 top-12 rotate-180 [writing-mode:vertical-lr] text-[7px] tracking-[0.6em] text-black/10 dark:text-white/10 font-bold uppercase">
             Archive No. {index + 1}
           </div>
         </div>
 
         <div className="mt-10 flex justify-between items-end px-2">
           <div className="space-y-3">
-            <p className="text-[8px] uppercase tracking-[0.5em] text-black/30 font-bold">
+            <p className="text-[8px] uppercase tracking-[0.5em] text-black/30 dark:text-white/30 font-bold">
                 {col.count} {col.count === 1 ? 'Work' : 'Works'}
             </p>
-            <h3 className="font-serif italic text-3xl md:text-4xl text-black/90 capitalize leading-none font-bold">
+            <h3 className="font-serif italic text-3xl md:text-4xl text-black/90 dark:text-white/90 capitalize leading-none font-bold">
                 {col.title}
             </h3>
           </div>
-          <div className="p-3 border border-black/5 rounded-full group-hover/card:bg-black group-hover/card:text-white transition-colors duration-500">
+          <div className="p-3 border border-black/5 rounded-full group-hover/card:bg-black group-hover/card:text-white dark:border-white/10 dark:text-white dark:group-hover/card:bg-white dark:group-hover/card:text-black transition-colors duration-500">
             <ArrowRight size={16} strokeWidth={1} />
           </div>
         </div>

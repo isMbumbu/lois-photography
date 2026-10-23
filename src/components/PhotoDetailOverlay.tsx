@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
+import SmartImage from "@/components/SmartImage";
 import { useRouter } from "next/navigation";
 import {
   X,
@@ -112,7 +112,7 @@ const PhotoDetailOverlay = ({
             )}
 
             {photo.url?.trim() ? (
-              <Image
+              <SmartImage
                 src={photo.url}
                 alt={photo.title}
                 fill

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Image from 'next/image';
+import SmartImage from "@/components/SmartImage";
 import Link from 'next/link';
 import { ArrowRight } from "lucide-react";
 import { getImageUrl } from "@/services/api";
@@ -13,11 +13,12 @@ const BringTheWild: React.FC = () => {
             
             {/* 1. IMMERSIVE BACKGROUND */}
             <div className="absolute inset-0 z-0">
-                <Image 
+                <SmartImage 
                     src={getImageUrl("amboseli-n-p-1778440225.jpg")} 
                     alt="Amboseli landscape" 
                     fill 
                     sizes="100vw"
+                    loading="eager"
                     className="object-cover brightness-[0.6] contrast-[1.1] transition-transform duration-[30s] ease-out group-hover/section:scale-110"
                 />
                 {/* Subtle vignette for top-left text legibility */}

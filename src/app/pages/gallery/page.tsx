@@ -4,7 +4,7 @@ import React, {
   useState, useEffect, useMemo, useRef,
   Suspense, memo, useCallback,
 } from "react";
-import Image from "next/image";
+import SmartImage from "@/components/SmartImage";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion";
 import PhotoDetailOverlay from "@/components/PhotoDetailOverlay";
@@ -333,9 +333,29 @@ const GalleryContent = () => {
 
         body { overscroll-behavior: none; }
 
+        /* ─── Theme tokens ────────────────────── */
+        .gal-root {
+          --gal-ink: 255,255,255;
+          --gal-bg: #050505;
+          --gal-surface: #0c0c0c;
+        }
+        [data-theme="light"] .gal-root {
+          --gal-ink: 26,26,26;
+          --gal-bg: #F9F8F3;
+          --gal-surface: #EFECE6;
+        }
+        /* faint ink levels tuned for dark read too weak on cream; lift them */
+        [data-theme="light"] .gal-root .gal-card__desc   { color: rgba(26,26,26,0.55); }
+        [data-theme="light"] .gal-root .gal-card:not(:hover) .gal-card__title { color: rgba(26,26,26,0.85); }
+        [data-theme="light"] .gal-root .gal-nav__btn:not(.is-active):not(:hover) { color: rgba(26,26,26,0.35); }
+        [data-theme="light"] .gal-root .gal-meta-label,
+        [data-theme="light"] .gal-root .gal-btn--view:not(:hover),
+        [data-theme="light"] .gal-root .gal-btn--mobile:not(:hover) { color: rgba(26,26,26,0.45); }
+        [data-theme="light"] .gal-root .gal-card:not(:hover) .gal-card__img { filter: saturate(0.85) brightness(1); }
+
         .gal-root img  { -webkit-user-drag: none; user-drag: none; }
         .gal-root *    { box-sizing: border-box; }
-        .gal-root ::selection { background: rgba(255,255,255,0.12); }
+        .gal-root ::selection { background: rgba(var(--gal-ink),0.12); }
 
         /* cursor: none only within the gallery, not the navbar */
         .gal-root { cursor: none; }
@@ -358,8 +378,9 @@ const GalleryContent = () => {
         .gal-root {
           display: flex;
           min-height: 100svh;
-          background: #050505;
-          color: #fff;
+          background: var(--gal-bg);
+          color: rgb(var(--gal-ink));
+          transition: background-color 0.4s ease, color 0.4s ease;
           user-select: none;
           font-family: 'Syne', sans-serif;
         }
@@ -377,7 +398,7 @@ const GalleryContent = () => {
             width: 52px;
             flex-shrink: 0;
             padding: 9.5rem 0 3rem;
-            border-right: 1px solid rgba(255,255,255,0.04);
+            border-right: 1px solid rgba(var(--gal-ink),0.04);
             position: sticky;
             top: 0;
             height: 100vh;
@@ -390,15 +411,15 @@ const GalleryContent = () => {
           font-size: 7px;
           letter-spacing: 0.55em;
           text-transform: uppercase;
-          color: rgba(255,255,255,0.18);
+          color: rgba(var(--gal-ink),0.18);
           font-weight: 700;
           white-space: nowrap;
         }
-        .gal-rail__text--dim { color: rgba(255,255,255,0.05); }
+        .gal-rail__text--dim { color: rgba(var(--gal-ink),0.05); }
         .gal-rail__line {
           flex: 1;
           width: 1px;
-          background: rgba(255,255,255,0.04);
+          background: rgba(var(--gal-ink),0.04);
           margin: 1.5rem 0;
         }
 
@@ -431,7 +452,7 @@ const GalleryContent = () => {
           font-size: 7.5px;
           letter-spacing: 0.5em;
           text-transform: uppercase;
-          color: rgba(255,255,255,0.15);
+          color: rgba(var(--gal-ink),0.15);
           font-weight: 700;
         }
 
@@ -454,7 +475,7 @@ const GalleryContent = () => {
           letter-spacing: 0.48em;
           text-transform: uppercase;
           font-weight: 700;
-          color: rgba(255,255,255,0.18);
+          color: rgba(var(--gal-ink),0.18);
           background: none;
           border: none;
           cursor: pointer;
@@ -463,14 +484,14 @@ const GalleryContent = () => {
           transition: color 0.25s ease;
           outline-offset: 4px;
         }
-        .gal-nav__btn:focus-visible { outline: 1px solid rgba(255,255,255,0.25); }
+        .gal-nav__btn:focus-visible { outline: 1px solid rgba(var(--gal-ink),0.25); }
         .gal-nav__btn:hover,
-        .gal-nav__btn.is-active { color: #fff; }
+        .gal-nav__btn.is-active { color: rgb(var(--gal-ink)); }
         .gal-nav__indicator {
           position: absolute;
           bottom: 0; left: 0; right: 0;
           height: 1px;
-          background: #fff;
+          background: rgb(var(--gal-ink));
           display: block;
         }
 
@@ -491,13 +512,13 @@ const GalleryContent = () => {
           letter-spacing: -0.04em;
           line-height: 0.88;
           text-transform: capitalize;
-          color: #fff;
+          color: rgb(var(--gal-ink));
         }
         .gal-count {
           font-family: 'Cormorant Garamond', serif;
           font-size: clamp(2.5rem, 6vw, 5.5rem);
           font-weight: 300;
-          color: rgba(255,255,255,0.05);
+          color: rgba(var(--gal-ink),0.05);
           letter-spacing: -0.05em;
           line-height: 1;
           flex-shrink: 0;
@@ -510,56 +531,56 @@ const GalleryContent = () => {
           display: flex;
           align-items: center;
           gap: 0;
-          border: 1px solid rgba(255,255,255,0.07);
-          background: rgba(255,255,255,0.02);
+          border: 1px solid rgba(var(--gal-ink),0.07);
+          background: rgba(var(--gal-ink),0.02);
           padding: 0 1.1rem;
           margin-bottom: 2rem;
           transition: border-color 0.25s ease, background 0.25s ease;
           max-width: 600px;
         }
         .gal-search-wrap.is-focused {
-          border-color: rgba(255,255,255,0.2);
-          background: rgba(255,255,255,0.035);
+          border-color: rgba(var(--gal-ink),0.2);
+          background: rgba(var(--gal-ink),0.035);
         }
         .gal-search-icon {
           width: 14px;
           height: 14px;
-          color: rgba(255,255,255,0.25);
+          color: rgba(var(--gal-ink),0.25);
           flex-shrink: 0;
           transition: color 0.25s;
         }
-        .gal-search-wrap.is-focused .gal-search-icon { color: rgba(255,255,255,0.5); }
+        .gal-search-wrap.is-focused .gal-search-icon { color: rgba(var(--gal-ink),0.5); }
 
         .gal-search-input {
           flex: 1;
           background: none;
           border: none;
           outline: none;
-          color: rgba(255,255,255,0.85);
+          color: rgba(var(--gal-ink),0.85);
           font-family: 'Syne', sans-serif;
           font-size: 11px;
           letter-spacing: 0.1em;
           padding: 0.9rem 0.75rem;
           appearance: none;
           -webkit-appearance: none;
-          caret-color: rgba(255,255,255,0.6);
+          caret-color: rgba(var(--gal-ink),0.6);
         }
-        .gal-search-input::placeholder { color: rgba(255,255,255,0.15); }
+        .gal-search-input::placeholder { color: rgba(var(--gal-ink),0.15); }
         .gal-search-input::-webkit-search-cancel-button { display: none; }
 
         .gal-search-kbd {
           font-family: 'Syne', sans-serif;
           font-size: 11px;
           font-weight: 600;
-          color: rgba(255,255,255,0.1);
-          border: 1px solid rgba(255,255,255,0.1);
+          color: rgba(var(--gal-ink),0.1);
+          border: 1px solid rgba(var(--gal-ink),0.1);
           padding: 1px 5px;
           line-height: 1.5;
           flex-shrink: 0;
         }
         .gal-search-clear {
           font-size: 18px;
-          color: rgba(255,255,255,0.3);
+          color: rgba(var(--gal-ink),0.3);
           background: none;
           border: none;
           cursor: pointer;
@@ -568,12 +589,12 @@ const GalleryContent = () => {
           padding: 0 2px;
           transition: color 0.2s;
         }
-        .gal-search-clear:hover { color: rgba(255,255,255,0.7); }
+        .gal-search-clear:hover { color: rgba(var(--gal-ink),0.7); }
 
         /* rule */
         .gal-rule {
           height: 1px;
-          background: linear-gradient(to right, rgba(255,255,255,0.08) 0%, transparent 70%);
+          background: linear-gradient(to right, rgba(var(--gal-ink),0.08) 0%, transparent 70%);
         }
 
         /* ─── Loading ─────────────────────────── */
@@ -588,12 +609,12 @@ const GalleryContent = () => {
         .gal-bar {
           width: 80px;
           height: 1px;
-          background: rgba(255,255,255,0.06);
+          background: rgba(var(--gal-ink),0.06);
           overflow: hidden;
         }
         .gal-bar__fill {
           height: 100%;
-          background: rgba(255,255,255,0.35);
+          background: rgba(var(--gal-ink),0.35);
           animation: barSlide 1.6s cubic-bezier(0.4,0,0.6,1) infinite;
         }
         .gal-loading__label {
@@ -601,7 +622,7 @@ const GalleryContent = () => {
           font-size: 7.5px;
           letter-spacing: 0.45em;
           text-transform: uppercase;
-          color: rgba(255,255,255,0.1);
+          color: rgba(var(--gal-ink),0.1);
           font-weight: 700;
         }
         @keyframes barSlide {
@@ -622,7 +643,7 @@ const GalleryContent = () => {
         .gal-empty__icon {
           font-family: 'Cormorant Garamond', serif;
           font-size: 5rem;
-          color: rgba(255,255,255,0.04);
+          color: rgba(var(--gal-ink),0.04);
           line-height: 1;
         }
         .gal-empty__msg {
@@ -630,24 +651,24 @@ const GalleryContent = () => {
           font-size: 10px;
           letter-spacing: 0.35em;
           text-transform: uppercase;
-          color: rgba(255,255,255,0.2);
+          color: rgba(var(--gal-ink),0.2);
           font-weight: 600;
         }
-        .gal-empty__msg em { font-style: italic; color: rgba(255,255,255,0.35); }
+        .gal-empty__msg em { font-style: italic; color: rgba(var(--gal-ink),0.35); }
         .gal-empty__clear {
           font-family: 'Syne', sans-serif;
           font-size: 8px;
           letter-spacing: 0.4em;
           text-transform: uppercase;
           font-weight: 700;
-          color: rgba(255,255,255,0.3);
+          color: rgba(var(--gal-ink),0.3);
           background: none;
-          border-bottom: 1px solid rgba(255,255,255,0.12);
+          border-bottom: 1px solid rgba(var(--gal-ink),0.12);
           padding-bottom: 2px;
           cursor: pointer;
           transition: color 0.2s, border-color 0.2s;
         }
-        .gal-empty__clear:hover { color: rgba(255,255,255,0.7); border-color: rgba(255,255,255,0.4); }
+        .gal-empty__clear:hover { color: rgba(var(--gal-ink),0.7); border-color: rgba(var(--gal-ink),0.4); }
 
         /* ─── Grid: uniform 2-col ─────────────── */
         .gal-grid {
@@ -693,7 +714,7 @@ const GalleryContent = () => {
         .gal-card__img-wrap {
           position: relative;
           overflow: hidden;
-          background: #0c0c0c;
+          background: var(--gal-surface);
           cursor: none;
           min-height: 340px;
         }
@@ -708,13 +729,13 @@ const GalleryContent = () => {
           content: '';
           position: absolute;
           inset: 0;
-          box-shadow: inset 0 0 0 1px rgba(255,255,255,0);
+          box-shadow: inset 0 0 0 1px rgba(var(--gal-ink),0);
           z-index: 4;
           pointer-events: none;
           transition: box-shadow 0.5s ease;
         }
         .gal-card:hover .gal-card__img-wrap::after {
-          box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12);
+          box-shadow: inset 0 0 0 1px rgba(var(--gal-ink),0.12);
         }
 
         /* image — contain to show full image */
@@ -734,7 +755,7 @@ const GalleryContent = () => {
         /* shimmer while loading */
         .gal-card__shimmer {
           position: absolute; inset: 0; z-index: 1;
-          background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.025) 50%, transparent 100%);
+          background: linear-gradient(90deg, transparent 0%, rgba(var(--gal-ink),0.025) 50%, transparent 100%);
           animation: shimmer 2s infinite;
         }
         @keyframes shimmer {
@@ -750,13 +771,13 @@ const GalleryContent = () => {
           font-size: clamp(1.8rem, 4vw, 3.5rem);
           font-weight: 300;
           font-style: italic;
-          color: rgba(255,255,255,0.05);
+          color: rgba(var(--gal-ink),0.05);
           line-height: 1;
           pointer-events: none;
           z-index: 3;
           transition: color 0.4s ease;
         }
-        .gal-card:hover .gal-card__idx { color: rgba(255,255,255,0.12); }
+        .gal-card:hover .gal-card__idx { color: rgba(var(--gal-ink),0.12); }
 
         /* watermark */
         .gal-card__wm {
@@ -766,7 +787,7 @@ const GalleryContent = () => {
           font-size: 6.5px;
           letter-spacing: 0.5em;
           text-transform: uppercase;
-          color: rgba(255,255,255,0.06);
+          color: rgba(var(--gal-ink),0.06);
           pointer-events: none;
           z-index: 4;
           font-weight: 700;
@@ -810,16 +831,16 @@ const GalleryContent = () => {
           font-weight: 300;
           letter-spacing: -0.02em;
           line-height: 1.1;
-          color: rgba(255,255,255,0.78);
+          color: rgba(var(--gal-ink),0.78);
           transition: font-style 0.3s ease, color 0.3s ease;
           min-width: 0;
           overflow-wrap: anywhere;
         }
-        .gal-card:hover .gal-card__title { font-style: italic; color: #fff; }
+        .gal-card:hover .gal-card__title { font-style: italic; color: rgb(var(--gal-ink)); }
         .gal-card__id {
           font-family: 'Syne', sans-serif;
           font-size: 7px;
-          color: rgba(255,255,255,0.08);
+          color: rgba(var(--gal-ink),0.08);
           letter-spacing: 0.3em;
           font-weight: 700;
           flex-shrink: 0;
@@ -828,10 +849,10 @@ const GalleryContent = () => {
           font-family: 'Cormorant Garamond', serif;
           font-size: 13px;
           line-height: 1.9;
-          color: rgba(255,255,255,0.25);
+          color: rgba(var(--gal-ink),0.25);
           font-style: italic;
           font-weight: 300;
-          border-left: 1px solid rgba(255,255,255,0.06);
+          border-left: 1px solid rgba(var(--gal-ink),0.06);
           padding-left: 0.875rem;
           min-width: 0;
           overflow-wrap: anywhere;
@@ -841,7 +862,7 @@ const GalleryContent = () => {
           align-items: center;
           justify-content: space-between;
           padding-top: 0.85rem;
-          border-top: 1px solid rgba(255,255,255,0.04);
+          border-top: 1px solid rgba(var(--gal-ink),0.04);
           margin-top: 0.1rem;
           min-width: 0;
           flex-wrap: wrap;
@@ -852,7 +873,7 @@ const GalleryContent = () => {
           font-size: 6.5px;
           letter-spacing: 0.4em;
           text-transform: uppercase;
-          color: rgba(255,255,255,0.08);
+          color: rgba(var(--gal-ink),0.08);
           font-weight: 700;
         }
 
@@ -872,23 +893,23 @@ const GalleryContent = () => {
           display: inline-flex;
           align-items: center;
         }
-        .gal-btn:focus-visible { outline: 1px solid rgba(255,255,255,0.3); }
+        .gal-btn:focus-visible { outline: 1px solid rgba(var(--gal-ink),0.3); }
 
         .gal-btn--view {
-          color: rgba(255,255,255,0.25);
-          border-bottom: 1px solid rgba(255,255,255,0.08);
+          color: rgba(var(--gal-ink),0.25);
+          border-bottom: 1px solid rgba(var(--gal-ink),0.08);
           padding-bottom: 1px;
         }
-        .gal-btn--view:hover { color: rgba(255,255,255,0.75); border-color: rgba(255,255,255,0.35); }
+        .gal-btn--view:hover { color: rgba(var(--gal-ink),0.75); border-color: rgba(var(--gal-ink),0.35); }
 
         .gal-btn--mobile {
-          color: rgba(255,255,255,0.35);
-          border: 1px solid rgba(255,255,255,0.1);
+          color: rgba(var(--gal-ink),0.35);
+          border: 1px solid rgba(var(--gal-ink),0.1);
           padding: 0.45rem 1rem;
           transition: color 0.22s, border-color 0.22s;
         }
-        .gal-btn--mobile:hover { color: #fff; border-color: rgba(255,255,255,0.4); }
-        .gal-btn--mobile.is-added { color: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.05); }
+        .gal-btn--mobile:hover { color: rgb(var(--gal-ink)); border-color: rgba(var(--gal-ink),0.4); }
+        .gal-btn--mobile.is-added { color: rgba(var(--gal-ink),0.18); border-color: rgba(var(--gal-ink),0.05); }
 
         /* overlay CTA — full white pill */
         .gal-btn--overlay {
@@ -922,7 +943,7 @@ const GalleryContent = () => {
           max-width: 1320px;
           margin: 10rem auto 0;
           padding: 1.75rem 0 3rem;
-          border-top: 1px solid rgba(255,255,255,0.04);
+          border-top: 1px solid rgba(var(--gal-ink),0.04);
           display: flex;
           justify-content: space-between;
           align-items: center;
@@ -931,7 +952,7 @@ const GalleryContent = () => {
           font-size: 7px;
           letter-spacing: 0.38em;
           text-transform: uppercase;
-          color: rgba(255,255,255,0.08);
+          color: rgba(var(--gal-ink),0.08);
           font-weight: 700;
         }
         .gal-footer__center { opacity: 0.5; }
@@ -993,7 +1014,7 @@ const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
         onKeyDown={(e) => e.key === "Enter" && onSelect()}
       >
         {photo.url?.trim() ? (
-          <Image
+          <SmartImage
             src={photo.url}
             alt={photo.title}
             fill
@@ -1068,7 +1089,7 @@ PhotoCard.displayName = "PhotoCard";
 ───────────────────────────────────────────────── */
 const GalleryPage = () => (
   <>
-    <Suspense fallback={<div style={{ background: "#050505", minHeight: "100svh" }} />}>
+    <Suspense fallback={<div style={{ background: "var(--background)", minHeight: "100svh" }} />}>
       <GalleryContent />
     </Suspense>
   </>

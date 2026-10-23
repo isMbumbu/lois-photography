@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "warm-images": "node scripts/warm-images.mjs"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.11.2",
@@ -15,7 +16,8 @@
     "next": "16.2.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "react-redux": "^9.2.0"
+    "react-redux": "^9.2.0",
+    "sharp": "^0.34.5"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
