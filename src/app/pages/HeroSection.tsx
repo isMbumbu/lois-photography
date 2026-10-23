@@ -1,22 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import Image from "next/image";
+import React from "react";
+import SmartImage from "@/components/SmartImage";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { getImageUrl } from "@/services/api";
+import { useHomeReady } from "@/components/HomePreloader";
 
 const HeroSection: React.FC = () => {
-  // Text is revealed only once the background image has loaded, so copy
-  // never appears over an empty black hero. A fallback timer keeps the
-  // page usable if the image is slow or fails.
-  const [imgReady, setImgReady] = useState(false);
+  // The home preloader waits for this image (and the rest of the page), so
+  // image and copy animate in together once it lifts.
+  const imgReady = useHomeReady();
   const textVisible = imgReady;
-
-  useEffect(() => {
-    const t = setTimeout(() => setImgReady(true), 3000);
-    return () => clearTimeout(t);
-  }, []);
 
   return (
     <section
@@ -29,7 +24,7 @@ const HeroSection: React.FC = () => {
       {/* BACKGROUND IMAGE */}
       <div className="hero-bg" aria-hidden="true">
         <div className={`hero-img-wrap ${imgReady ? "is-ready" : ""}`}>
-          <Image
+          <SmartImage
             src={getImageUrl("thejourney-2-1778354211.jpg")}
             alt=""
             fill
@@ -37,8 +32,6 @@ const HeroSection: React.FC = () => {
             quality={85}
             className="hero-img"
             sizes="100vw"
-            onLoad={() => setImgReady(true)}
-            onError={() => setImgReady(true)}
           />
         </div>
         <div className="hero-overlay hero-overlay--left"   />

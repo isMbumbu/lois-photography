@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import Image from 'next/image';
+import SmartImage from "@/components/SmartImage";
 import { Loader2 } from "lucide-react";
 import { fetchPhotos, getImageUrl } from "@/services/api";
 
@@ -85,7 +85,7 @@ const SignatureWorks: React.FC = () => {
                         <div className="relative pt-10">
                             <div className="relative w-64 h-80 md:w-72 md:h-96 p-4 bg-[#111] border border-white/5 shadow-2xl transition-all duration-1000 group/small">
                                 <ImageShield>
-                                    <Image 
+                                    <SmartImage 
                                         src={signatureItems[1].url || getImageUrl(signatureItems[1].image_url || "")} 
                                         alt={signatureItems[1].title} 
                                         fill 
@@ -126,7 +126,7 @@ const SignatureWorks: React.FC = () => {
                             <div className="relative aspect-[4/5] w-[85vw] max-w-[500px] overflow-hidden border border-white/10 bg-[#0c0c0c] shadow-[0_60px_100px_rgba(0,0,0,0.8)] p-6 md:p-10">
                                 <div className="relative w-full h-full overflow-hidden">
                                     <ImageShield>
-                                        <Image 
+                                        <SmartImage 
                                             src={signatureItems[0].url || getImageUrl(signatureItems[0].image_url || "")} 
                                             alt={signatureItems[0].title} 
                                             fill 

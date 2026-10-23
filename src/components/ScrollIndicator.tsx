@@ -3,10 +3,25 @@
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import { ArrowDown } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTheme } from "@/lib/theme";
 
 const ScrollIndicator = () => {
-  const { scrollYProgress } = useScroll();
   const [mounted, setMounted] = useState(false);
+  const { theme } = useTheme();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) return null;
+
+  // Below the hero the page is light in light mode and dark in dark mode.
+  // Keyed on theme so the colour transforms are rebuilt when it changes.
+  return <Indicator key={theme} pageInk={theme === "dark" ? "255, 255, 255" : "0, 0, 0"} />;
+};
+
+const Indicator = ({ pageInk }: { pageInk: string }) => {
+  const { scrollYProgress } = useScroll();
   
   // Smooth out the progress for the circle stroke
   const scaleX = useSpring(scrollYProgress, {
@@ -19,20 +34,14 @@ const ScrollIndicator = () => {
   const adaptiveColor = useTransform(
     scrollYProgress, 
     [0, 0.12], 
-    ["rgba(255, 255, 255, 1)", "rgba(0, 0, 0, 1)"]
+    ["rgba(255, 255, 255, 1)", `rgba(${pageInk}, 1)`]
   );
 
   const adaptiveTrack = useTransform(
     scrollYProgress, 
     [0, 0.12], 
-    ["rgba(255, 255, 255, 0.2)", "rgba(0, 0, 0, 0.1)"]
+    ["rgba(255, 255, 255, 0.2)", `rgba(${pageInk}, 0.1)`]
   );
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) return null;
 
   return (
     <motion.div

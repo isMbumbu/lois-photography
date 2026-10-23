@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import Image from "next/image";
+import SmartImage from "@/components/SmartImage";
 import Link from "next/link";
 import { ArrowLeft, Plus, Loader2 } from "lucide-react";
 import { fetchPhotos, getImageUrl } from "@/services/api";
@@ -127,7 +127,7 @@ const CollectionsPage = () => {
                 className="group flex flex-col space-y-6"
               >
                 <div className="relative aspect-[4/5] overflow-hidden bg-[#e5e5e1]">
-                  <Image 
+                  <SmartImage 
                     src={col.image} 
                     alt={col.displayTitle} 
                     fill 

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Image from "next/image";
+import SmartImage from "@/components/SmartImage";
 import { getImageUrl, fetchPhotos } from "@/services/api";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -86,11 +86,12 @@ const FineArtPrints: React.FC = () => {
                   transition={{ duration: 1.5, ease: "easeInOut" }}
                   className="fap-motion-container"
                 >
-                  <Image
+                  <SmartImage
                     src={getImageUrl(images[currentImage])}
                     alt="Fine Art"
                     fill
                     sizes="(max-width: 767px) 100vw, 700px"
+                    loading="eager"
                     className="fap-img"
                   />
                   <div className="fap-vignette" />
