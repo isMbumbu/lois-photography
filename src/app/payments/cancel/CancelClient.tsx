@@ -20,6 +20,14 @@ const PaymentsCancelClient = () => {
           justify-content: center;
           padding: 3rem 1.5rem;
         }
+        [data-theme="light"] .payment-page { background: #F9F8F3; color: #1A1A1A; }
+        [data-theme="light"] .payment-card {
+          background: #FFFFFF;
+          border-color: rgba(26,26,26,0.10);
+          box-shadow: 0 28px 80px rgba(0,0,0,0.08);
+        }
+        [data-theme="light"] .payment-card p { color: rgba(26,26,26,0.68); }
+        [data-theme="light"] .payment-card .meta strong { color: #9A7A45; }
         .payment-card {
           width: min(620px, 100%);
           background: #0d0d10;
