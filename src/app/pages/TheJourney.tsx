@@ -19,9 +19,8 @@ const TheJourney: React.FC = () => {
                                 src={getImageUrl(image)} 
                                 alt="Archival Nature Photography" 
                                 fill 
-                                unoptimized
+                                sizes="(max-width: 1023px) 100vw, 500px"
                                 className="object-cover transition-transform duration-[6000ms] scale-100 group-hover/journey:scale-110" 
-                                priority
                             />
                             
                             {/* Protection Scrim */}

@@ -89,7 +89,6 @@ const SignatureWorks: React.FC = () => {
                                         src={signatureItems[1].url || getImageUrl(signatureItems[1].image_url || "")} 
                                         alt={signatureItems[1].title} 
                                         fill 
-                                        unoptimized
                                         sizes="300px"
                                         className="object-cover grayscale hover:grayscale-0 transition-all duration-1000 scale-105 group-hover/small:scale-100"
                                     />
@@ -131,7 +130,6 @@ const SignatureWorks: React.FC = () => {
                                             src={signatureItems[0].url || getImageUrl(signatureItems[0].image_url || "")} 
                                             alt={signatureItems[0].title} 
                                             fill 
-                                            unoptimized
                                             priority
                                             sizes="(max-width: 1024px) 80vw, 50vw"
                                             className="object-cover transition-transform duration-[4000ms] group-hover/main:scale-110 saturate-[0.7] group-hover/main:saturate-100"

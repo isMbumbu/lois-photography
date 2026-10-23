@@ -998,7 +998,6 @@ const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
             alt={photo.title}
             fill
             sizes="(max-width: 639px) 100vw, (max-width: 1279px) 50vw, 660px"
-            unoptimized
             loading={index < 2 ? "eager" : "lazy"}
             priority={index < 2}
             placeholder="blur"

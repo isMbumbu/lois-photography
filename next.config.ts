@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
       },
     ],
     qualities: [75, 85, 100],
+    formats: ['image/avif', 'image/webp'],
+    // Upload filenames are timestamped (immutable), and the origin sends no
+    // Cache-Control, so keep optimized variants cached for 31 days instead of
+    // re-processing the multi-MB originals every 60s.
+    minimumCacheTTL: 2678400,
   },
 };
 

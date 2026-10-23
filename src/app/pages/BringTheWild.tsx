@@ -17,9 +17,8 @@ const BringTheWild: React.FC = () => {
                     src={getImageUrl("amboseli-n-p-1778440225.jpg")} 
                     alt="Amboseli landscape" 
                     fill 
-                    unoptimized
+                    sizes="100vw"
                     className="object-cover brightness-[0.6] contrast-[1.1] transition-transform duration-[30s] ease-out group-hover/section:scale-110"
-                    priority 
                 />
                 {/* Subtle vignette for top-left text legibility */}
                 <div className="absolute inset-0 bg-gradient-to-tr from-black/20 via-transparent to-black/40" />

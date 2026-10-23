@@ -7,12 +7,14 @@ import { ArrowRight } from "lucide-react";
 import { getImageUrl } from "@/services/api";
 
 const HeroSection: React.FC = () => {
-  const [mounted, setMounted] = useState(false);
-  const [textVisible, setTextVisible] = useState(false);
+  // Text is revealed only once the background image has loaded, so copy
+  // never appears over an empty black hero. A fallback timer keeps the
+  // page usable if the image is slow or fails.
+  const [imgReady, setImgReady] = useState(false);
+  const textVisible = imgReady;
 
   useEffect(() => {
-    setMounted(true);
-    const t = setTimeout(() => setTextVisible(true), 400);
+    const t = setTimeout(() => setImgReady(true), 3000);
     return () => clearTimeout(t);
   }, []);
 
@@ -26,19 +28,19 @@ const HeroSection: React.FC = () => {
 
       {/* BACKGROUND IMAGE */}
       <div className="hero-bg" aria-hidden="true">
-        {mounted && (
-          <div className="hero-img-wrap">
-            <Image
-              src={getImageUrl("thejourney-2-1778354211.jpg")}
-              alt=""
-              fill
-              priority
-              unoptimized
-              className="hero-img"
-              sizes="100vw"
-            />
-          </div>
-        )}
+        <div className={`hero-img-wrap ${imgReady ? "is-ready" : ""}`}>
+          <Image
+            src={getImageUrl("thejourney-2-1778354211.jpg")}
+            alt=""
+            fill
+            priority
+            quality={85}
+            className="hero-img"
+            sizes="100vw"
+            onLoad={() => setImgReady(true)}
+            onError={() => setImgReady(true)}
+          />
+        </div>
         <div className="hero-overlay hero-overlay--left"   />
         <div className="hero-overlay hero-overlay--bottom" />
         <div className="hero-overlay hero-overlay--top"    />
@@ -171,6 +173,9 @@ const HeroSection: React.FC = () => {
           inset: 0;
           will-change: transform, opacity;
           transform-origin: 62% 50%;
+          opacity: 0;
+        }
+        .hero-img-wrap.is-ready {
           animation: heroZoom 42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
@@ -182,8 +187,8 @@ const HeroSection: React.FC = () => {
         }
 
         @keyframes heroZoom {
-          0%   { transform: scale(1.28); opacity: 0.6; }
-          10%  { opacity: 1; }
+          0%   { transform: scale(1.28); opacity: 0; }
+          4%   { opacity: 1; }
           100% { transform: scale(1.0); opacity: 1; }
         }
 
@@ -472,7 +477,7 @@ const HeroSection: React.FC = () => {
            REDUCED MOTION
         ───────────────────────────────────────── */
         @media (prefers-reduced-motion: reduce) {
-          .hero-img-wrap {
+          .hero-img-wrap.is-ready {
             animation: none;
             opacity: 1;
             transform: scale(1);

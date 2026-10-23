@@ -197,7 +197,7 @@ const CollectionItem = ({ col, index }: { col: Collection, index: number }) => {
               src={col.image} 
               alt={col.title} 
               fill 
-              unoptimized
+              sizes="(max-width: 767px) 80vw, (max-width: 1023px) 42vw, 35vw"
               onLoad={() => setIsLoaded(true)}
               className={`
                 object-cover transition-all duration-[1.8s] ease-out 

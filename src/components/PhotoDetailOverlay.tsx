@@ -117,7 +117,8 @@ const PhotoDetailOverlay = ({
                 alt={photo.title}
                 fill
                 priority
-                unoptimized
+                quality={85}
+                sizes="(max-width: 1152px) 100vw, 1152px"
                 draggable={false}
                 onLoad={() => setIsLoaded(true)}
                 className={`object-contain transition-all duration-[1400ms] ease-[cubic-bezier(0.16,1,0.3,1)]

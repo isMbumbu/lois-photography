@@ -90,8 +90,7 @@ const FineArtPrints: React.FC = () => {
                     src={getImageUrl(images[currentImage])}
                     alt="Fine Art"
                     fill
-                    unoptimized
-                    priority
+                    sizes="(max-width: 767px) 100vw, 700px"
                     className="fap-img"
                   />
                   <div className="fap-vignette" />

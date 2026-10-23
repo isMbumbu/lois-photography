@@ -131,7 +131,6 @@ const CollectionsPage = () => {
                     src={col.image} 
                     alt={col.displayTitle} 
                     fill 
-                    unoptimized
                     priority={index < 3}
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     className="object-cover transition-transform duration-[1.5s] ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:scale-110"
