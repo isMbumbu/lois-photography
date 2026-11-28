@@ -7,6 +7,13 @@ import { loginCustomer } from "@/services/customers";
 import { ApiRequestError } from "@/services/api";
 import { ArrowRight } from "lucide-react";
 
+// Where to go after signing in, e.g. /login?next=/checkout?photo_id=12. Only same-site paths.
+const getReturnPath = () => {
+  if (typeof window === "undefined") return "/account";
+  const next = new URLSearchParams(window.location.search).get("next") || "";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/account";
+};
+
 const LoginPage = () => {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -16,7 +23,7 @@ const LoginPage = () => {
 
   React.useEffect(() => {
     if (typeof window !== "undefined" && window.localStorage.getItem("authToken")) {
-      router.push("/account");
+      router.push(getReturnPath());
     }
   }, [router]);
 
@@ -28,7 +35,7 @@ const LoginPage = () => {
     try {
       await loginCustomer({ email: email.trim(), password });
       setStatus({ kind: "success", message: "Login successful. Redirecting…" });
-      setTimeout(() => router.push("/account"), 1000);
+      setTimeout(() => router.push(getReturnPath()), 1000);
     } catch (error) {
       const message = error instanceof ApiRequestError ? error.message : "Login failed. Please try again.";
       setStatus({ kind: "error", message });
@@ -105,7 +112,7 @@ const LoginPage = () => {
 
             <p className="text-[11px] text-white/40 light:text-black/40">
               <Link href="/register" className="text-white light:text-[#1A1A1A] underline hover:opacity-70">
-                Don't have an account? Register
+                Don&apos;t have an account? Register
               </Link>
             </p>
           </form>

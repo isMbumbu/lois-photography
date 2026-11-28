@@ -22,7 +22,9 @@ const ALLOWED_PREFIXES = [
 
 const ORIGIN_TIMEOUT_MS = 55_000;
 const CACHE_DIR = path.join(os.tmpdir(), 'isoi-image-cache');
-const CACHE_CONTROL = 'public, max-age=31536000, immutable';
+// s-maxage lets Vercel's CDN keep the resized image too; max-age alone only
+// caches it in each visitor's browser, so every new visitor re-ran the resize.
+const CACHE_CONTROL = 'public, max-age=31536000, s-maxage=31536000, immutable';
 
 // Concurrent requests share one fetch/resize per original and per variant.
 const inflight = new Map<string, Promise<Buffer>>();
