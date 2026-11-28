@@ -18,11 +18,20 @@
   --co-warn: #fbbf24;
   --co-radius: 10px;
 
+  /* Height of the fixed site navbar: py-5 + 48px logo on phones, py-8 + 64px logo from md */
+  --nav-h: 5.5rem;
+
   min-height: 100svh;
   background: var(--co-bg);
   color: var(--co-text);
   font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
-  padding: 6.5rem 1.25rem 4rem;
+  padding: calc(var(--nav-h) + 1rem) 1.25rem 7rem; /* bottom room for the phone bar */
+}
+@media (min-width: 768px) {
+  .co-page { --nav-h: 8.25rem; }
+}
+@media (min-width: 1024px) {
+  .co-page { padding-bottom: 4rem; }
 }
 
 [data-theme="light"] .co-page {
@@ -48,8 +57,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 1.25rem;
-  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
   border-bottom: 1px solid var(--co-border);
 }
 .co-back {
@@ -78,13 +87,14 @@
 .co-summary { order: -1; }
 @media (min-width: 1024px) {
   .co-layout { grid-template-columns: minmax(0, 1fr) 380px; gap: 3rem; align-items: start; }
-  .co-summary { order: 0; position: sticky; top: 6.5rem; }
+  .co-summary { order: 0; position: sticky; top: calc(var(--nav-h) + 1rem); }
 }
 
 .co-steps { display: flex; flex-direction: column; gap: 0.75rem; }
 
 /* ── Step card ── */
 .co-step {
+  scroll-margin-top: calc(var(--nav-h) + 1rem);
   background: var(--co-surface);
   border: 1px solid var(--co-border);
   border-radius: var(--co-radius);
@@ -329,3 +339,93 @@
   text-align: center;
 }
 .co-empty { color: var(--co-text); }
+
+/* ── Progress: where you are and what's left ── */
+.co-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+.co-progress-item { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; }
+.co-progress-item:not(:last-child)::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--co-border-hi);
+}
+.co-progress-item.is-complete:not(:last-child)::after { background: var(--co-gold); }
+.co-progress-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--co-dim);
+  white-space: nowrap;
+}
+button.co-progress-btn { cursor: pointer; color: var(--co-muted); }
+button.co-progress-btn:hover { color: var(--co-text); }
+.co-progress-item.is-active .co-progress-btn { color: var(--co-text); }
+.co-progress-dot {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  border: 1px solid var(--co-border-hi);
+}
+.co-progress-item.is-active .co-progress-dot { background: var(--co-gold); border-color: var(--co-gold); color: var(--co-bg); }
+.co-progress-item.is-complete .co-progress-dot { border-color: var(--co-gold); color: var(--co-gold); }
+
+/* ── Sizes: compact 2-column cards so step 1 fits on screen ── */
+@media (min-width: 480px) {
+  .co-options.sizes { grid-template-columns: 1fr 1fr; }
+}
+.co-options.sizes .co-option {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-height: 0;
+  padding: 0.8rem 2.4rem 0.8rem 0.9rem;
+}
+.co-options.sizes .co-option-note {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.74rem;
+}
+.co-options.sizes .co-option-price { font-size: 0.82rem; color: var(--co-gold); }
+.co-options.sizes .co-option-check { top: 0.9rem; transform: none; }
+
+/* ── Phone bar: total + next action always visible ── */
+.co-mobilebar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--co-surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--co-border);
+}
+.co-mobilebar-total { display: flex; flex-direction: column; line-height: 1.2; white-space: nowrap; }
+.co-mobilebar-total span { font-size: 0.72rem; color: var(--co-muted); }
+.co-mobilebar-total strong { font-size: 1.05rem; }
+.co-mobilebar .co-pay-btn { flex: 1; min-height: 2.9rem; }
+@media (min-width: 1024px) {
+  .co-mobilebar { display: none; }
+}

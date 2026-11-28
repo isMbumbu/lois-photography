@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, ChevronLeft, Loader2 } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, ChevronLeft, Loader2 } from "lucide-react";
 import { ApiRequestError, createOrder } from "@/services/api";
 import CheckoutStep from "./_components/CheckoutStep";
 import PrintOptions from "./_components/PrintOptions";
@@ -19,6 +19,7 @@ import {
   type StepId,
   computePrice,
   emptyForm,
+  formatMoney,
   getOrderId,
   getPayPalOrderId,
   getPhotoUrl,
@@ -69,10 +70,18 @@ const CheckoutContent = () => {
     return position < current ? "complete" : position === current ? "active" : "upcoming";
   };
 
+  // Bring a step's header into view (below the fixed navbar, via scroll-margin in CSS)
+  const scrollToStep = (id: StepId) => {
+    requestAnimationFrame(() => {
+      document.getElementById(`step-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
   const goTo = (id: StepId) => {
     setStatus(null);
     setErrors({});
     setStep(id);
+    scrollToStep(id);
   };
 
   const continueFrom = (id: StepId) => {
@@ -86,9 +95,17 @@ const CheckoutContent = () => {
         paymentMethod: (isKenyanMobile(current.phone) ? "mpesa" : "paypal") as PaymentMethod,
       }));
     }
-    setStep(id === "print" ? "details" : "payment");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const nextStep: StepId = id === "print" ? "details" : "payment";
+    setStep(nextStep);
+    scrollToStep(nextStep);
   };
+
+  // One primary action for the sticky phone bar, matching the open step
+  const mobileAction = step === "print"
+    ? { label: "Continue", run: () => continueFrom("print") }
+    : step === "details"
+      ? { label: "Continue to payment", run: () => continueFrom("details") }
+      : { label: "Choose how to pay", run: () => scrollToStep("payment") };
 
   const buildPayload = (method: PaymentMethod) => ({
     photo_id: Number(photo?.id),
@@ -234,10 +251,38 @@ const CheckoutContent = () => {
     ? `Pickup · ${pickupLocations.find((location) => String(location.id) === form.pickupLocationId)?.name ?? ""}`
     : `Delivery to ${[form.city, form.country].filter(Boolean).join(", ")}`;
 
+  const progress: Array<{ id: StepId; label: string }> = [
+    { id: "print", label: "Print" },
+    { id: "details", label: "Details" },
+    { id: "payment", label: "Payment" },
+  ];
+
   return (
+    <>
+    <ol className="co-progress" aria-label="Checkout progress">
+      {progress.map(({ id, label }, index) => {
+        const state = stepState(id);
+        return (
+          <li key={id} className={`co-progress-item is-${state}`} aria-current={state === "active" ? "step" : undefined}>
+            {state === "complete" ? (
+              <button type="button" onClick={() => goTo(id)} className="co-progress-btn">
+                <span className="co-progress-dot"><Check size={12} strokeWidth={2.5} aria-hidden="true" /></span>
+                {label}
+              </button>
+            ) : (
+              <span className="co-progress-btn">
+                <span className="co-progress-dot">{index + 1}</span>
+                {label}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
     <div className="co-layout">
       <div className="co-steps">
         <CheckoutStep
+          id="print"
           number={1}
           title="Choose your print"
           state={stepState("print")}
@@ -257,6 +302,7 @@ const CheckoutContent = () => {
         </CheckoutStep>
 
         <CheckoutStep
+          id="details"
           number={2}
           title="Your details"
           state={stepState("details")}
@@ -274,7 +320,7 @@ const CheckoutContent = () => {
           <button type="button" className="co-pay-btn" onClick={() => continueFrom("details")}>Continue to payment</button>
         </CheckoutStep>
 
-        <CheckoutStep number={3} title="Payment" state={stepState("payment")}>
+        <CheckoutStep id="payment" number={3} title="Payment" state={stepState("payment")}>
           <PaymentStep
             form={form}
             errors={errors}
@@ -304,6 +350,18 @@ const CheckoutContent = () => {
 
       <OrderSummary photo={photo} imageUrl={imageUrl} form={form} currency={currency} price={price} />
     </div>
+
+    {/* Phones: the total and the next action are always on screen */}
+    <div className="co-mobilebar">
+      <div className="co-mobilebar-total">
+        <span>Total</span>
+        <strong>{formatMoney(price.total, currency)}</strong>
+      </div>
+      <button type="button" className="co-pay-btn" onClick={mobileAction.run} disabled={submitting}>
+        {mobileAction.label}
+      </button>
+    </div>
+    </>
   );
 };
 

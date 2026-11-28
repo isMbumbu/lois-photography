@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 
 interface CheckoutStepProps {
+  id: string;
   number: number;
   title: string;
   state: "active" | "complete" | "upcoming";
@@ -12,8 +13,8 @@ interface CheckoutStepProps {
 }
 
 /** One collapsible step of checkout: open while active, a short recap once done. */
-const CheckoutStep = ({ number, title, state, summary, onEdit, children }: CheckoutStepProps) => (
-  <section className={`co-step is-${state}`} aria-current={state === "active" ? "step" : undefined}>
+const CheckoutStep = ({ id, number, title, state, summary, onEdit, children }: CheckoutStepProps) => (
+  <section id={`step-${id}`} className={`co-step is-${state}`} aria-current={state === "active" ? "step" : undefined}>
     <header className="co-step-head">
       <span className="co-step-num" aria-hidden="true">
         {state === "complete" ? <Check size={14} strokeWidth={2} /> : number}

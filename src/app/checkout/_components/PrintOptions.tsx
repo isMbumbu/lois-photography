@@ -32,7 +32,7 @@ const PrintOptions = ({ photo, currency, size, finish, sizeError, onSizeChange, 
       {sizes.length > 0 && (
         <fieldset className="co-fieldset">
           <legend className="co-legend">Size</legend>
-          <div className="co-options" role="radiogroup" aria-label="Print size">
+          <div className="co-options sizes" role="radiogroup" aria-label="Print size">
             {sizes.map((option) => {
               const priced = hasSizePrice(option);
               const active = size?.key === option.key;
