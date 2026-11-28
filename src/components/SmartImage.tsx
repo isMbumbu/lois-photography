@@ -14,8 +14,11 @@ import Image, { type ImageLoader, type ImageProps } from "next/image";
    3. "original" – the untouched file, as a last resort so a frame is never blank. */
 type Mode = "variant" | "proxy" | "original";
 
-const THUMB_MAX = 600;   // must match ImageResizer::VARIANTS on the API
-const MEDIUM_MAX = 1600;
+// Widths (in image pixels the browser asks for) each variant is used up to. The
+// variants are 600px / 1600px on their long side (ImageResizer::VARIANTS on the API);
+// slight upscaling is invisible and far faster than resizing the multi-MB original.
+const THUMB_UP_TO = 640;
+const MEDIUM_UP_TO = 2048;
 
 const UPLOAD_FILE = /^(https?:\/\/[^?#]+\/uploads\/)([^/?#]+)\.(jpe?g|png|webp|gif)(?:[?#].*)?$/i;
 
@@ -32,13 +35,20 @@ const variantUrls = (src: string) => {
 const proxyLoader: ImageLoader = ({ src, width, quality }) =>
   `/api/images?url=${encodeURIComponent(src)}&w=${width}&q=${quality ?? 75}`;
 
+/** The variant a given width resolves to, or null when the original must be resized. */
+export const variantFor = (src: string, width: number) => {
+  const variants = variantUrls(src);
+  if (!variants) return null;
+  if (width <= THUMB_UP_TO) return variants.thumb;
+  if (width <= MEDIUM_UP_TO) return variants.medium;
+  return null;
+};
+
 const variantLoader: ImageLoader = (params) => {
-  const variants = variantUrls(params.src);
-  if (!variants) return proxyLoader(params);
-  // ?w= keeps each srcset entry distinct; the API ignores it
-  if (params.width <= THUMB_MAX) return `${variants.thumb}?w=${params.width}`;
-  if (params.width <= MEDIUM_MAX) return `${variants.medium}?w=${params.width}`;
-  return proxyLoader(params);
+  const url = variantFor(params.src, params.width);
+  // The #w fragment satisfies next/image's "loader uses width" check without changing
+  // the request: every width that maps to the same variant shares one cached download.
+  return url ? `${url}#w=${params.width}` : proxyLoader(params);
 };
 
 const isRemote = (src: ImageProps["src"]) =>

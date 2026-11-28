@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, X } from "lucide-react";
-import SmartImage from "@/components/SmartImage";
+import { ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import SmartImage, { variantFor } from "@/components/SmartImage";
+
+/** `sizes` the gallery grid uses. The overlay reuses it so its first frame is the
+    exact image the browser already downloaded for the grid: it appears instantly. */
+export const GALLERY_GRID_SIZES = "(max-width: 767px) 50vw, (max-width: 1320px) 33vw, 440px";
+const STAGE_SIZES = "(max-width: 1023px) 100vw, 70vw";
 
 interface PhotoSize {
   key: string;
@@ -12,21 +17,26 @@ interface PhotoSize {
   recommended?: boolean;
 }
 
+export interface OverlayPhoto {
+  id: string | number;
+  url: string;
+  title: string;
+  category?: string;
+  description?: string;
+  price?: string | number;
+  amount?: string | number;
+  currency?: string;
+  canvas_price?: string | number | null;
+  frame_price?: string | number | null;
+  sizes?: PhotoSize[];
+  is_for_sale?: boolean | number | string;
+}
+
 interface PhotoDetailOverlayProps {
-  photo: {
-    id: string | number;
-    url: string;
-    title: string;
-    category?: string;
-    description?: string;
-    price?: string | number;
-    amount?: string | number;
-    currency?: string;
-    canvas_price?: string | number | null;
-    frame_price?: string | number | null;
-    sizes?: PhotoSize[];
-    is_for_sale?: boolean | number | string;
-  };
+  photo: OverlayPhoto;
+  /** The photos being browsed, in grid order, so the viewer can go back and forth */
+  photos?: OverlayPhoto[];
+  onNavigate?: (photo: OverlayPhoto) => void;
   onClose: () => void;
 }
 
@@ -40,16 +50,48 @@ const isPriced = (size: PhotoSize) =>
 
 const LONG_DESCRIPTION = 220;
 
-/** Full-screen view of one photo with the facts a buyer needs and a single clear action. */
-const PhotoDetailOverlay = ({ photo, onClose }: PhotoDetailOverlayProps) => {
-  const router = useRouter();
-  const closeRef = useRef<HTMLButtonElement | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+/** Grid image first (already cached, so instant), sharper copy fades in over it. */
+const PhotoStage = ({ photo }: { photo: OverlayPhoto }) => {
+  const [previewReady, setPreviewReady] = useState(false);
+  const [fullReady, setFullReady] = useState(false);
+  if (!photo.url?.trim()) return null;
 
+  const common = {
+    src: photo.url,
+    alt: photo.title,
+    fill: true,
+    draggable: false,
+    className: "select-none object-contain p-4 sm:p-8 lg:p-12 transition-opacity duration-300",
+  } as const;
+
+  return (
+    <>
+      {!previewReady && !fullReady && (
+        <div className="absolute inset-0 animate-pulse bg-white/[0.03] light:bg-black/[0.04]" />
+      )}
+      <SmartImage
+        {...common}
+        alt=""
+        aria-hidden="true"
+        sizes={GALLERY_GRID_SIZES}
+        priority
+        onLoad={() => setPreviewReady(true)}
+        className={`${common.className} ${previewReady && !fullReady ? "opacity-100" : "opacity-0"}`}
+      />
+      <SmartImage
+        {...common}
+        sizes={STAGE_SIZES}
+        priority
+        onLoad={() => setFullReady(true)}
+        className={`${common.className} ${fullReady ? "opacity-100" : "opacity-0"}`}
+      />
+    </>
+  );
+};
+
+const PhotoDetails = ({ photo }: { photo: OverlayPhoto }) => {
+  const [expanded, setExpanded] = useState(false);
   const currency = photo.currency || "KES";
-  const forSale = photo.is_for_sale === undefined
-    || (photo.is_for_sale !== false && photo.is_for_sale !== 0 && photo.is_for_sale !== "0");
 
   const money = useMemo(() => {
     const formatter = new Intl.NumberFormat("en-KE", { style: "currency", currency, maximumFractionDigits: 0 });
@@ -70,23 +112,130 @@ const PhotoDetailOverlay = ({ photo, onClose }: PhotoDetailOverlayProps) => {
     };
   }, [photo]);
 
+  const forSale = isForSale(photo);
+  const description = photo.description?.trim() || "";
+  const isLong = description.length > LONG_DESCRIPTION;
+  const shown = isLong && !expanded ? `${description.slice(0, LONG_DESCRIPTION).replace(/\s+\S*$/, "")}…` : description;
+
+  return (
+    <>
+      <h1 id="photo-title" className="font-serif text-3xl leading-tight tracking-tight sm:text-4xl">
+        {photo.title}
+      </h1>
+
+      {forSale && pricing.from > 0 && (
+        <p className="mt-3 text-lg">
+          {pricing.hasOptions && <span className="text-sm text-white/50 light:text-black/50">From </span>}
+          <span className="font-semibold">{money(pricing.from)}</span>
+        </p>
+      )}
+
+      {description && (
+        <div className="mt-6 border-t border-white/10 pt-6 light:border-black/10">
+          <p className="font-serif text-base italic leading-relaxed text-white/70 light:text-black/70 sm:text-[1.05rem]">
+            {shown}
+          </p>
+          {isLong && (
+            <button
+              type="button"
+              onClick={() => setExpanded((value) => !value)}
+              className="mt-2 text-sm font-medium text-[#c9a96e] underline underline-offset-4 light:text-[#8a6a35]"
+            >
+              {expanded ? "Show less" : "Read more"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {forSale && pricing.sizes.length > 0 && (
+        <div className="mt-6 border-t border-white/10 pt-6 light:border-black/10">
+          <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/50 light:text-black/50">
+            Print sizes
+          </h2>
+          <ul className="space-y-2">
+            {pricing.sizes.map((size) => (
+              <li key={size.key} className="flex items-center justify-between gap-4 text-sm">
+                <span className="text-white/80 light:text-black/80">
+                  {size.label}
+                  {size.recommended && (
+                    <span className="ml-2 rounded-full bg-[#c9a96e]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#c9a96e] light:text-[#8a6a35]">
+                      Popular
+                    </span>
+                  )}
+                </span>
+                <span className="tabular-nums text-white/60 light:text-black/60">{money(size.total)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-white/40 light:text-black/45">Canvas or framed finish. You choose at checkout.</p>
+        </div>
+      )}
+    </>
+  );
+};
+
+const isForSale = (photo: OverlayPhoto) =>
+  photo.is_for_sale === undefined
+  || (photo.is_for_sale !== false && photo.is_for_sale !== 0 && photo.is_for_sale !== "0");
+
+const navButton =
+  "absolute top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9a96e] sm:flex";
+
+/** Full-screen viewer: photo-first, browse with arrows/swipe, one clear buy action. */
+const PhotoDetailOverlay = ({ photo, photos = [], onNavigate, onClose }: PhotoDetailOverlayProps) => {
+  const router = useRouter();
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+
+  const index = photos.findIndex((item) => String(item.id) === String(photo.id));
+  const canBrowse = Boolean(onNavigate) && index !== -1 && photos.length > 1;
+  const prev = canBrowse ? photos[(index - 1 + photos.length) % photos.length] : null;
+  const next = canBrowse ? photos[(index + 1) % photos.length] : null;
+
+  const go = useCallback((target: OverlayPhoto | null) => {
+    if (target && onNavigate) onNavigate(target);
+  }, [onNavigate]);
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, []);
 
-  const description = photo.description?.trim() || "";
-  const isLong = description.length > LONG_DESCRIPTION;
-  const shownDescription = isLong && !expanded
-    ? `${description.slice(0, LONG_DESCRIPTION).replace(/\s+\S*$/, "")}…`
-    : description;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+      if (event.key === "ArrowLeft") go(prev);
+      if (event.key === "ArrowRight") go(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, go, prev, next]);
+
+  // Warm the cache with the neighbours' display copies, so the next swipe is instant
+  useEffect(() => {
+    [prev, next].forEach((neighbour) => {
+      const url = neighbour?.url && variantFor(neighbour.url, 1600);
+      if (url) new window.Image().src = url;
+    });
+  }, [prev, next]);
+
+  const onTouchStart = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    touchStart.current = { x: touch.clientX, y: touch.clientY };
+  };
+  const onTouchEnd = (event: TouchEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? next : prev);
+  };
+
+  const forSale = isForSale(photo);
 
   return (
     <div
@@ -97,24 +246,28 @@ const PhotoDetailOverlay = ({ photo, onClose }: PhotoDetailOverlayProps) => {
     >
       {/* Photo */}
       <section
-        className="relative h-[46svh] w-full shrink-0 bg-black light:bg-[#EFECE4] lg:h-full lg:flex-1"
+        className="relative h-[46svh] w-full shrink-0 overflow-hidden bg-black light:bg-[#EFECE4] lg:h-full lg:flex-1"
         onContextMenu={(event) => event.preventDefault()}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
       >
-        {!loaded && <div className="absolute inset-0 animate-pulse bg-white/[0.03] light:bg-black/[0.04]" />}
-        {photo.url?.trim() && (
-          <SmartImage
-            src={photo.url}
-            alt={photo.title}
-            fill
-            priority
-            sizes="(max-width: 1023px) 100vw, 70vw"
-            draggable={false}
-            onLoad={() => setLoaded(true)}
-            className={`select-none object-contain p-4 transition-opacity duration-500 sm:p-8 lg:p-12 ${loaded ? "opacity-100" : "opacity-0"}`}
-          />
+        <PhotoStage key={String(photo.id)} photo={photo} />
+
+        {canBrowse && (
+          <>
+            <button type="button" onClick={() => go(prev)} aria-label="Previous photo" className={`${navButton} left-4`}>
+              <ChevronLeft size={22} />
+            </button>
+            <button type="button" onClick={() => go(next)} aria-label="Next photo" className={`${navButton} right-4`}>
+              <ChevronRight size={22} />
+            </button>
+            <p className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/45 px-3 py-1 text-xs tabular-nums text-white/80 backdrop-blur" aria-live="polite">
+              {index + 1} / {photos.length}
+            </p>
+          </>
         )}
+
         <button
-          ref={closeRef}
           type="button"
           onClick={onClose}
           aria-label="Close"
@@ -132,66 +285,16 @@ const PhotoDetailOverlay = ({ photo, onClose }: PhotoDetailOverlayProps) => {
               {photo.category || "Fine art print"}
             </p>
             <button
+              ref={closeRef}
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="hidden h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:border-white/40 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9a96e] light:border-black/15 light:text-black/60 light:hover:border-black/40 light:hover:text-black lg:flex"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:border-white/40 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9a96e] light:border-black/15 light:text-black/60 light:hover:border-black/40 light:hover:text-black max-lg:sr-only"
             >
               <X size={17} />
             </button>
           </div>
-
-          <h1 id="photo-title" className="font-serif text-3xl leading-tight tracking-tight sm:text-4xl">
-            {photo.title}
-          </h1>
-
-          {forSale && pricing.from > 0 && (
-            <p className="mt-3 text-lg">
-              {pricing.hasOptions && <span className="text-sm text-white/50 light:text-black/50">From </span>}
-              <span className="font-semibold">{money(pricing.from)}</span>
-            </p>
-          )}
-
-          {description && (
-            <div className="mt-6 border-t border-white/10 pt-6 light:border-black/10">
-              <p className="font-serif text-base italic leading-relaxed text-white/70 light:text-black/70 sm:text-[1.05rem]">
-                {shownDescription}
-              </p>
-              {isLong && (
-                <button
-                  type="button"
-                  onClick={() => setExpanded((value) => !value)}
-                  className="mt-2 text-sm font-medium text-[#c9a96e] underline underline-offset-4 light:text-[#8a6a35]"
-                >
-                  {expanded ? "Show less" : "Read more"}
-                </button>
-              )}
-            </div>
-          )}
-
-          {forSale && pricing.sizes.length > 0 && (
-            <div className="mt-6 border-t border-white/10 pt-6 light:border-black/10">
-              <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/50 light:text-black/50">
-                Print sizes
-              </h2>
-              <ul className="space-y-2">
-                {pricing.sizes.map((size) => (
-                  <li key={size.key} className="flex items-center justify-between gap-4 text-sm">
-                    <span className="text-white/80 light:text-black/80">
-                      {size.label}
-                      {size.recommended && (
-                        <span className="ml-2 rounded-full bg-[#c9a96e]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#c9a96e] light:text-[#8a6a35]">
-                          Popular
-                        </span>
-                      )}
-                    </span>
-                    <span className="tabular-nums text-white/60 light:text-black/60">{money(size.total)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 text-xs text-white/40 light:text-black/45">Canvas or framed finish. You choose at checkout.</p>
-            </div>
-          )}
+          <PhotoDetails key={String(photo.id)} photo={photo} />
         </div>
 
         {/* Always-visible action */}
