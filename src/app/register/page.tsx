@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MailCheck } from "lucide-react";
-import { registerRequest } from "@/services/customers";
+import { loginCustomer, registerRequest } from "@/services/customers";
 import { ApiRequestError } from "@/services/api";
 import {
   AuthAlert,
@@ -30,6 +30,7 @@ const RegisterForm = () => {
   const [failure, setFailure] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [resendState, setResendState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
 
   useEffect(() => {
     if (window.localStorage.getItem("authToken")) router.replace(next || "/account");
@@ -51,6 +52,24 @@ const RegisterForm = () => {
     return found;
   };
 
+  const register = () => registerRequest({
+    name: form.name.trim(),
+    email: form.email.trim(),
+    password: form.password,
+    ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+  }) as Promise<{ verification_required?: boolean } | null>;
+
+  // Registering again while the account is pending sends a fresh link
+  const resend = async () => {
+    setResendState("sending");
+    try {
+      await register();
+      setResendState("sent");
+    } catch {
+      setResendState("failed");
+    }
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const found = validate();
@@ -60,12 +79,14 @@ const RegisterForm = () => {
 
     setSubmitting(true);
     try {
-      await registerRequest({
-        name: form.name.trim(),
-        email: form.email.trim(),
-        password: form.password,
-        ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
-      });
+      const result = await register();
+      if (result?.verification_required !== true) {
+        // No verification email was sent (the account is already active): sign straight in
+        await loginCustomer({ email: form.email.trim(), password: form.password });
+        window.dispatchEvent(new StorageEvent("storage", { key: "authToken" }));
+        router.replace(next || "/account");
+        return;
+      }
       setSentTo(form.email.trim());
     } catch (error) {
       const message = error instanceof ApiRequestError ? error.message : "";
@@ -86,11 +107,23 @@ const RegisterForm = () => {
         eyebrow="Almost there"
         title="Check your inbox"
         subtitle={<>We sent a verification link to <strong className="text-white light:text-black">{sentTo}</strong>. Open it to activate your account, then sign in.</>}
-        footer={<>Wrong email? <button type="button" onClick={() => setSentTo(null)} className="font-semibold underline underline-offset-4">Go back and change it</button></>}
+        footer={<>Wrong email? <button type="button" onClick={() => { setSentTo(null); setResendState("idle"); }} className="font-semibold underline underline-offset-4">Go back and change it</button></>}
       >
         <div className="flex items-start gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-5 text-sm leading-relaxed text-white/70 light:border-black/10 light:bg-black/[0.03] light:text-black/70">
           <MailCheck size={22} className="shrink-0 text-[#c9a96e]" aria-hidden="true" />
-          <p>Can’t find it? It can take a minute to arrive. Check your spam or promotions folder too.</p>
+          <div>
+            <p>Can’t find it? It can take a minute to arrive. Check your spam or promotions folder too. The link works for 24 hours.</p>
+            <button
+              type="button"
+              onClick={resend}
+              disabled={resendState === "sending"}
+              className="mt-3 font-semibold text-white underline underline-offset-4 disabled:opacity-60 light:text-[#1A1A1A]"
+            >
+              {resendState === "sending" ? "Sending…" : "Resend the email"}
+            </button>
+            {resendState === "sent" && <p className="mt-2 text-emerald-300 light:text-emerald-700" role="status">Sent again. Use the newest email.</p>}
+            {resendState === "failed" && <p className="mt-2 text-rose-300 light:text-rose-700" role="alert">Couldn’t resend right now. Please try again shortly.</p>}
+          </div>
         </div>
         <div className="mt-6">
           <AuthLink href={withNext("/login", next)}>I’ve verified, take me to sign in →</AuthLink>

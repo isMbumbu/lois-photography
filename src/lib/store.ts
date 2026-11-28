@@ -1,6 +1,5 @@
 import { configureStore, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { GalleryState, Photo } from '@/types';
-import cartReducer from './features/cartSlice'; // Import the new reducer
 
 const initialState: GalleryState = {
   photos: [],
@@ -31,7 +30,6 @@ export const makeStore = () => {
   return configureStore({
     reducer: {
       gallery: gallerySlice.reducer,
-      cart: cartReducer, // <--- THE FIX: Add the cart reducer here
     },
   });
 };

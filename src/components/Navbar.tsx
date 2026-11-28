@@ -3,9 +3,8 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
-import { Search, ShoppingBag, X, User, ChevronDown, ArrowRight, Sun, Moon } from "lucide-react";
-import { useAppSelector } from "@/hooks/store";
+import { usePathname } from "next/navigation";
+import { Search, X, User, ChevronDown, ArrowRight, Sun, Moon } from "lucide-react";
 import { fetchPhotos } from "@/services/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "@/lib/theme";
@@ -17,15 +16,12 @@ interface NavPhoto {
 const Navbar: React.FC = () => {
   // The menu remembers which page it was opened on, so navigating closes it automatically
   const [menuOpenedOn, setMenuOpenedOn] = useState<string | null>(null);
-  const [isMounted, setIsMounted] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [photos, setPhotos] = useState<NavPhoto[]>([]);
   
-  const router = useRouter();
   const pathname = usePathname();
   const { toggleTheme } = useTheme();
-  const { items } = useAppSelector((state) => state.cart);
   const isMenuOpen = menuOpenedOn !== null && menuOpenedOn === pathname;
   const openMenu = () => setMenuOpenedOn(pathname);
   const closeMenu = () => setMenuOpenedOn(null);
@@ -51,7 +47,6 @@ const Navbar: React.FC = () => {
 
   useEffect(() => {
     const mountTimer = window.setTimeout(() => {
-      setIsMounted(true);
       setIsAuthenticated(!!window.localStorage.getItem("authToken"));
     }, 0);
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -88,17 +83,6 @@ const Navbar: React.FC = () => {
     });
     return Array.from(categoryMap.values());
   }, [photos]);
-
-  const cartCount = isMounted ? items.length : 0;
-  const handleBagClick = () => {
-    const firstItem = items[0];
-    if (firstItem?.id) {
-      router.push(`/checkout?photo_id=${encodeURIComponent(String(firstItem.id))}`);
-      return;
-    }
-
-    router.push(GALLERY_PATH);
-  };
 
   // Over the home hero photo the bar is always light-on-dark; everywhere
   // else it follows the active theme via `dark:` utilities (no JS flash).
@@ -198,16 +182,6 @@ const Navbar: React.FC = () => {
             >
               <Sun size={18} strokeWidth={1.5} className="hidden dark:block" />
               <Moon size={18} strokeWidth={1.5} className="dark:hidden" />
-            </button>
-            <button onClick={handleBagClick} className="relative p-1 hover:opacity-50 transition-all" aria-label={cartCount > 0 ? "Continue to checkout" : "Open gallery"}>
-              <ShoppingBag size={18} strokeWidth={1.5} />
-              {cartCount > 0 && (
-                <span className={`absolute -top-1 -right-1 text-[7px] font-black w-4 h-4 rounded-full flex items-center justify-center ${
-                  overHero ? "bg-white text-black" : "bg-[#1A1A1A] text-white dark:bg-white dark:text-black"
-                }`}>
-                  {cartCount}
-                </span>
-              )}
             </button>
           </div>
 
