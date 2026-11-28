@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Search, ShoppingBag, X, User, ChevronDown, ArrowUpRight, Sun, Moon } from "lucide-react";
+import { Search, ShoppingBag, X, User, ChevronDown, ArrowRight, Sun, Moon } from "lucide-react";
 import { useAppSelector } from "@/hooks/store";
 import { fetchPhotos } from "@/services/api";
 import { motion, AnimatePresence } from "framer-motion";
@@ -15,7 +15,8 @@ interface NavPhoto {
 }
 
 const Navbar: React.FC = () => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // The menu remembers which page it was opened on, so navigating closes it automatically
+  const [menuOpenedOn, setMenuOpenedOn] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -25,17 +26,39 @@ const Navbar: React.FC = () => {
   const pathname = usePathname();
   const { toggleTheme } = useTheme();
   const { items } = useAppSelector((state) => state.cart);
+  const isMenuOpen = menuOpenedOn !== null && menuOpenedOn === pathname;
+  const openMenu = () => setMenuOpenedOn(pathname);
+  const closeMenu = () => setMenuOpenedOn(null);
+  const menuCloseRef = useRef<HTMLButtonElement | null>(null);
+
+  // While the menu is open: no background scrolling, Escape closes it, focus starts inside
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    menuCloseRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpenedOn(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isMenuOpen]);
 
   const GALLERY_PATH = "/pages/gallery";
 
   useEffect(() => {
-    const mountTimer = window.setTimeout(() => setIsMounted(true), 0);
+    const mountTimer = window.setTimeout(() => {
+      setIsMounted(true);
+      setIsAuthenticated(!!window.localStorage.getItem("authToken"));
+    }, 0);
     const handleScroll = () => setScrolled(window.scrollY > 20);
     const handleStorage = () => setIsAuthenticated(!!window.localStorage.getItem("authToken"));
 
     window.addEventListener("scroll", handleScroll);
     window.addEventListener("storage", handleStorage);
-    setIsAuthenticated(!!window.localStorage.getItem("authToken"));
 
     const fetchNavData = async () => {
       try {
@@ -164,7 +187,9 @@ const Navbar: React.FC = () => {
         {/* UTILITIES */}
         <div className={`flex items-center gap-4 md:gap-8 ${ink}`}>
           <div className={`flex items-center gap-4 md:gap-6 pr-4 md:pr-6 border-r ${line}`}>
-            <Search size={18} strokeWidth={1.5} className="cursor-pointer hover:opacity-50 transition-all" />
+            <Link href={GALLERY_PATH} className="hidden sm:block p-1 hover:opacity-50 transition-all" aria-label="Search the gallery">
+              <Search size={18} strokeWidth={1.5} />
+            </Link>
             <button
               onClick={toggleTheme}
               className="p-1 hover:opacity-50 transition-all"
@@ -186,7 +211,13 @@ const Navbar: React.FC = () => {
             </button>
           </div>
 
-          <button className="lg:hidden flex flex-col gap-1.5 group" onClick={() => setIsMenuOpen(true)} aria-label="Open menu">
+          <button
+            className="lg:hidden flex h-11 w-11 -mr-2 flex-col items-center justify-center gap-1.5 group"
+            onClick={openMenu}
+            aria-label="Open menu"
+            aria-expanded={isMenuOpen}
+            aria-controls="mobile-menu"
+          >
             <div className="w-6 h-[1px] bg-current group-hover:w-4 transition-all" />
             <div className="w-4 h-[1px] bg-current ml-auto group-hover:w-6 transition-all" />
           </button>
@@ -201,58 +232,111 @@ const Navbar: React.FC = () => {
       {/* MOBILE MENU */}
       <AnimatePresence>
         {isMenuOpen && (
-          <motion.div 
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[120] bg-[#F9F8F3] text-[#1A1A1A] dark:bg-black dark:text-white p-8 md:p-16 flex flex-col"
+          <motion.div
+            id="mobile-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed inset-0 z-[120] flex flex-col bg-[#F9F8F3] text-[#1A1A1A] dark:bg-[#0A0A0A] dark:text-white lg:hidden"
           >
-            <div className="flex justify-between items-center mb-20">
-              <Image 
-                src="/logo2.png" 
-                alt="Isoi Luseka Logo" 
-                width={140} 
-                height={45} 
-                className="h-auto w-auto object-contain hidden dark:block"
-              />
-              <Image 
-                src="/logo.png" 
-                alt="Isoi Luseka Logo" 
-                width={140} 
-                height={45} 
-                className="h-auto w-auto object-contain dark:hidden"
-              />
-              <button onClick={() => setIsMenuOpen(false)} className="p-3 border border-black/10 dark:border-white/10 rounded-full hover:bg-[#1A1A1A] hover:text-white dark:hover:bg-white dark:hover:text-black transition-all" aria-label="Close menu">
-                <X size={24} strokeWidth={1} />
+            {/* Header: same height as the nav bar so nothing jumps */}
+            <div className="flex shrink-0 items-center justify-between border-b border-black/10 px-6 py-4 dark:border-white/10">
+              <Link href="/" onClick={closeMenu} aria-label="Home">
+                <Image src="/logo2.png" alt="Isoi Luseka" width={120} height={40} className="hidden h-10 w-auto object-contain dark:block" />
+                <Image src="/logo.png" alt="Isoi Luseka" width={120} height={40} className="h-10 w-auto object-contain dark:hidden" />
+              </Link>
+              <button
+                ref={menuCloseRef}
+                onClick={closeMenu}
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-black/10 transition hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9a96e] dark:border-white/15 dark:hover:bg-white/10"
+                aria-label="Close menu"
+              >
+                <X size={20} strokeWidth={1.5} />
               </button>
             </div>
 
-            <div className="flex flex-col gap-6 flex-1 justify-center">
-              {[
-                { name: "Home", href: "/" },
-                { name: "Limited Editions", href: `${GALLERY_PATH}?category=Limited Edition` },
-                { name: "Archive", href: GALLERY_PATH },
-                isAuthenticated ? { name: "Account", href: "/account" } : { name: "Register", href: "/register" },
-                { name: "Inquiries", href: "/contact" }
-              ].map((link) => (
-                <Link 
-                    key={link.name}
-                    href={link.href} 
-                    onClick={() => setIsMenuOpen(false)} 
-                    className="font-serif text-6xl italic font-light tracking-tighter flex items-center justify-between group py-2 border-b border-black/5 dark:border-white/5"
-                >
-                    {link.name}
-                    <ArrowUpRight size={32} className="opacity-10 group-hover:opacity-100 group-hover:translate-x-2 transition-all" />
-                </Link>
-              ))}
+            <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-8">
+              <nav aria-label="Main">
+                <ul className="divide-y divide-black/10 dark:divide-white/10">
+                  {[
+                    { name: "Home", href: "/" },
+                    { name: "Gallery", href: GALLERY_PATH },
+                    { name: "Limited Editions", href: `${GALLERY_PATH}?category=Limited Edition` },
+                    { name: "Inquiries", href: "/contact" },
+                  ].map((link) => {
+                    const current = link.href === pathname;
+                    return (
+                      <li key={link.name}>
+                        <Link
+                          href={link.href}
+                          onClick={closeMenu}
+                          aria-current={current ? "page" : undefined}
+                          className={`flex items-center justify-between py-5 font-serif text-[1.9rem] leading-none tracking-tight transition-colors ${
+                            current ? "text-[#9A7A45] dark:text-[#c9a96e]" : "hover:text-black/60 dark:hover:text-white/60"
+                          }`}
+                        >
+                          {link.name}
+                          <ArrowRight size={20} strokeWidth={1.5} className="opacity-30" aria-hidden="true" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
+
+              {categories.length > 0 && (
+                <section className="mt-8" aria-labelledby="menu-collections">
+                  <h2 id="menu-collections" className="mb-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-black/45 dark:text-white/45">
+                    Collections
+                  </h2>
+                  <div className="flex flex-wrap gap-2">
+                    {categories.map((cat) => (
+                      <Link
+                        key={cat}
+                        href={`${GALLERY_PATH}?category=${encodeURIComponent(cat)}`}
+                        onClick={closeMenu}
+                        className="rounded-full border border-black/15 px-4 py-2 text-sm capitalize transition hover:border-black/40 dark:border-white/15 dark:hover:border-white/40"
+                      >
+                        {cat.toLowerCase()}
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
 
-            <div className="pt-12 border-t border-black/5 dark:border-white/5 mt-auto flex justify-between items-end">
-                <p className="text-[8px] tracking-[0.5em] uppercase text-black/30 dark:text-white/20 font-bold">
-                    Nairobi, Kenya <br /> 
-                    <span className="text-black/20 dark:text-white/10 font-medium">Archive 2026</span>
-                </p>
-                <Link href={isAuthenticated ? "/account" : "/login"} className="text-[10px] tracking-[0.2em] uppercase font-black border-b border-current pb-1">
-                    {isAuthenticated ? "My Account" : "Client Login"}
+            {/* Footer: account + theme, always reachable with a thumb */}
+            <div className="shrink-0 border-t border-black/10 px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 dark:border-white/10">
+              <div className="flex items-center gap-3">
+                <Link
+                  href={isAuthenticated ? "/account" : "/login"}
+                  onClick={closeMenu}
+                  className="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-[#1A1A1A] text-sm font-semibold text-white transition hover:opacity-90 dark:bg-white dark:text-black"
+                >
+                  <User size={16} aria-hidden="true" />
+                  {isAuthenticated ? "My account" : "Sign in"}
                 </Link>
+                <button
+                  onClick={toggleTheme}
+                  className="flex h-12 w-12 items-center justify-center rounded-lg border border-black/15 transition hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
+                  aria-label="Toggle light and dark mode"
+                >
+                  <Sun size={18} strokeWidth={1.5} className="hidden dark:block" />
+                  <Moon size={18} strokeWidth={1.5} className="dark:hidden" />
+                </button>
+              </div>
+              {!isAuthenticated && (
+                <p className="mt-3 text-center text-sm text-black/55 dark:text-white/55">
+                  New here?{" "}
+                  <Link href="/register" onClick={closeMenu} className="font-semibold underline underline-offset-4">
+                    Create an account
+                  </Link>
+                </p>
+              )}
             </div>
           </motion.div>
         )}
