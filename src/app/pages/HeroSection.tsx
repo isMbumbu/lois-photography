@@ -31,7 +31,10 @@ const HeroSection: React.FC = () => {
             priority
             quality={85}
             className="hero-img"
-            sizes="100vw"
+            // object-fit: cover on a portrait phone shows the photo at full screen
+            // height, so its drawn width is ~1.5x the height (3:2 photo), not 100vw.
+            // Saying 100vw made phones load a copy ~2.4x too small: blurry.
+            sizes="(orientation: portrait) 150vh, 100vw"
           />
         </div>
         <div className="hero-overlay hero-overlay--left"   />
