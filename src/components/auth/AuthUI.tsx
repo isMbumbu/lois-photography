@@ -18,10 +18,11 @@ interface AuthShellProps {
   footer?: ReactNode;
 }
 
-/** Two-column layout on desktop (photo + form), a single focused column on phones. */
+/** Two-column layout on desktop (photo + form), a single focused column on phones.
+    Everything starts below the fixed navbar (8rem tall on desktop) so nothing sits under it. */
 export const AuthShell = ({ eyebrow, title, subtitle, children, footer }: AuthShellProps) => (
-  <main className="min-h-[100svh] bg-[#070708] text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-    <aside className="relative hidden overflow-hidden lg:block" aria-hidden="true">
+  <main className="min-h-[100svh] bg-[#070708] text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6 lg:px-6 lg:pb-6 lg:pt-32">
+    <aside className="relative hidden overflow-hidden rounded-2xl lg:sticky lg:top-32 lg:block lg:h-[calc(100svh-9.5rem)]" aria-hidden="true">
       <SmartImage
         src={getImageUrl(SIDE_PHOTO)}
         alt=""
@@ -37,7 +38,7 @@ export const AuthShell = ({ eyebrow, title, subtitle, children, footer }: AuthSh
       </div>
     </aside>
 
-    <section className="flex min-h-[100svh] flex-col px-6 pb-10 pt-28 sm:px-10 lg:pt-32">
+    <section className="flex min-h-[100svh] flex-col px-6 pb-10 pt-28 sm:px-10 lg:min-h-[calc(100svh-9.5rem)] lg:pt-0">
       <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center">
         <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#c9a96e] light:text-[#8a6a35]">{eyebrow}</p>
         <h1 className="mt-3 font-serif text-4xl tracking-tight sm:text-[2.75rem]">{title}</h1>
