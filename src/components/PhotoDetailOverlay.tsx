@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Share2, X } from "lucide-react";
 import SmartImage, { variantFor } from "@/components/SmartImage";
+import { displayTitle, photoPath } from "@/lib/photos";
 
 /** `sizes` the gallery grid uses. The overlay reuses it so its first frame is the
     exact image the browser already downloaded for the grid: it appears instantly. */
@@ -178,6 +179,35 @@ const isForSale = (photo: OverlayPhoto) =>
   photo.is_for_sale === undefined
   || (photo.is_for_sale !== false && photo.is_for_sale !== 0 && photo.is_for_sale !== "0");
 
+/** Native share sheet on phones, copy-the-link elsewhere. */
+const ShareButton = ({ photo }: { photo: OverlayPhoto }) => {
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    const url = `${window.location.origin}${photoPath(photo)}`;
+    const title = displayTitle(photo.title);
+    if (navigator.share) {
+      try { await navigator.share({ title, text: `${title} by Isoi Luseka`, url }); } catch { /* dismissed */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard blocked */ }
+  };
+  return (
+    <button
+      type="button"
+      onClick={share}
+      aria-label={copied ? "Link copied" : "Share this photo"}
+      className="flex h-10 items-center gap-2 rounded-full border border-white/15 px-4 text-xs font-medium text-white/70 transition hover:border-white/40 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9a96e] light:border-black/15 light:text-black/60 light:hover:border-black/40 light:hover:text-black"
+    >
+      {copied ? <Check size={14} aria-hidden="true" /> : <Share2 size={14} aria-hidden="true" />}
+      <span aria-live="polite">{copied ? "Link copied" : "Share"}</span>
+    </button>
+  );
+};
+
 const navButton =
   "absolute top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9a96e] sm:flex";
 
@@ -284,6 +314,8 @@ const PhotoDetailOverlay = ({ photo, photos = [], onNavigate, onClose }: PhotoDe
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#c9a96e] light:text-[#8a6a35]">
               {photo.category || "Fine art print"}
             </p>
+            <div className="flex items-center gap-2">
+            <ShareButton photo={photo} />
             <button
               ref={closeRef}
               type="button"
@@ -293,6 +325,7 @@ const PhotoDetailOverlay = ({ photo, photos = [], onNavigate, onClose }: PhotoDe
             >
               <X size={17} />
             </button>
+            </div>
           </div>
           <PhotoDetails key={String(photo.id)} photo={photo} />
         </div>

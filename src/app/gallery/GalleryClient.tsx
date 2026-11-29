@@ -1,32 +1,20 @@
 "use client";
 
 import React, {
-  useState, useEffect, useMemo, useRef,
-  Suspense, memo,
+  useState, useEffect, useMemo, useRef, useCallback,
+  memo, type MouseEvent as ReactMouseEvent,
 } from "react";
 import SmartImage from "@/components/SmartImage";
-import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion";
 import PhotoDetailOverlay, { GALLERY_GRID_SIZES } from "@/components/PhotoDetailOverlay";
-import { fetchPhotos, getImageUrl } from "@/services/api";
+import { fetchPhotos } from "@/services/api";
+import {
+  displayTitle, formatMoney, isForSale, normalizePhotos, photoPath, priceRange, SITE_NAME,
+  type Photo,
+} from "@/lib/photos";
 
-interface GalleryPhoto {
-  id: string | number;
-  url: string;
-  src?: string;
-  image_url?: string;
-  title: string;
-  category: string;
-  description?: string;
-  price?: string | number;
-  amount?: string | number;
-  currency?: string;
-  canvas_price?: string | number;
-  frame_price?: string | number;
-  is_for_sale?: boolean | number | string;
-  quantity_available?: number;
-  sizes?: Array<{ key: string; label: string; price?: string | number | null; recommended?: boolean }>;
-}
+type GalleryPhoto = Photo;
+const ALL = "";
 
 /* ─── Custom cursor ─────────────────────────────── */
 const MagneticCursor = () => {
@@ -63,24 +51,27 @@ const MagneticCursor = () => {
 /* ─────────────────────────────────────────────────
    GALLERY CONTENT
 ───────────────────────────────────────────────── */
-const GalleryContent = () => {
-  const searchParams   = useSearchParams();
-  const categoryQuery  = searchParams.get("category");
+const matchCategory = (photos: GalleryPhoto[], wanted?: string | null) => {
+  const key = wanted?.trim().toLowerCase();
+  return key && photos.some((p) => p.category === key) ? key : ALL;
+};
 
-  const [photos, setPhotos]               = useState<GalleryPhoto[]>([]);
-  const [filter, setFilter]               = useState<string>("");
+interface GalleryClientProps {
+  /** Rendered on the server so the photos are in the page for search engines */
+  initialPhotos: GalleryPhoto[];
+  initialCategory?: string | null;
+}
+
+const GalleryClient = ({ initialPhotos, initialCategory }: GalleryClientProps) => {
+  const [photos, setPhotos]               = useState<GalleryPhoto[]>(initialPhotos);
+  const [filter, setFilter]               = useState<string>(() => matchCategory(initialPhotos, initialCategory));
   const [search, setSearch]               = useState<string>("");
-  const [loading, setLoading]             = useState(true);
+  const [loading, setLoading]             = useState(initialPhotos.length === 0);
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null);
   const [searchFocused, setSearchFocused] = useState(false);
   const searchRef                         = useRef<HTMLInputElement>(null);
-
-  /* prevent right-click on images */
-  useEffect(() => {
-    const prevent = (e: MouseEvent) => e.preventDefault();
-    document.addEventListener("contextmenu", prevent);
-    return () => document.removeEventListener("contextmenu", prevent);
-  }, []);
+  // URL the gallery was on when a photo was opened, so closing puts it back
+  const openedFrom                        = useRef<string | null>(null);
 
   /* keyboard shortcut: press / to focus search */
   useEffect(() => {
@@ -94,50 +85,77 @@ const GalleryContent = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  /* fetch */
+  /* Only when the server couldn't reach the API: load the photos in the browser instead */
   useEffect(() => {
-    const fetchGallery = async () => {
-      try {
-        const data = await fetchPhotos() as GalleryPhoto[];
-        const valid = data
-          .filter((p) => p.category)
-          .map((p) => ({
-            ...p,
-            url: p.url || p.src || getImageUrl(p.image_url || ""),
-            category: p.category.trim().toLowerCase(),
-          }))
-          .filter((p) => Boolean(p.url?.trim()));
+    if (initialPhotos.length) return;
+    let active = true;
+    fetchPhotos()
+      .then((data) => {
+        if (!active) return;
+        const valid = normalizePhotos(data);
         setPhotos(valid);
-        setFilter(categoryQuery ? categoryQuery.toLowerCase() : valid[0]?.category ?? "");
-      } catch (e) {
-        console.error("Gallery fetch error:", e);
-      } finally {
-        setLoading(false);
-      }
+        setFilter(matchCategory(valid, initialCategory));
+      })
+      .catch((e) => console.error("Gallery fetch error:", e))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [initialPhotos, initialCategory]);
+
+  /* Opening a photo gives it its own address (/photos/…), so it can be shared
+     or reopened, and the phone's back button closes it. */
+  const openPhoto = useCallback((photo: GalleryPhoto) => {
+    openedFrom.current = window.location.pathname + window.location.search;
+    window.history.pushState(null, "", photoPath(photo));
+    document.title = `${displayTitle(photo.title)} | ${SITE_NAME}`;
+    setSelectedPhoto(photo);
+  }, []);
+
+  const showPhoto = useCallback((photo: GalleryPhoto) => {
+    window.history.replaceState(null, "", photoPath(photo));
+    document.title = `${displayTitle(photo.title)} | ${SITE_NAME}`;
+    setSelectedPhoto(photo);
+  }, []);
+
+  const closePhoto = useCallback(() => {
+    if (openedFrom.current) window.history.back(); // popstate below closes it
+    else setSelectedPhoto(null);
+  }, []);
+
+  useEffect(() => {
+    const galleryTitle = document.title;
+    const onPop = () => {
+      if (!openedFrom.current) return;
+      openedFrom.current = null;
+      document.title = galleryTitle;
+      setSelectedPhoto(null);
     };
-    fetchGallery();
-  }, [categoryQuery]);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const categories = useMemo(
     () => Array.from(new Set(photos.map((p) => p.category))).filter(Boolean),
     [photos],
   );
 
+  // Search always looks through every work, whatever collection is selected
+  const query = search.trim().toLowerCase();
   const activePhotos = useMemo(() => {
-    let pool = photos.filter((p) => p.category === filter);
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      pool = pool.filter(
-        (p) => p.title?.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q),
-      );
+    if (query) {
+      return photos.filter((p) =>
+        p.title?.toLowerCase().includes(query)
+        || p.description?.toLowerCase().includes(query)
+        || p.category.includes(query));
     }
-    return pool;
-  }, [photos, filter, search]);
+    return filter === ALL ? photos : photos.filter((p) => p.category === filter);
+  }, [photos, filter, query]);
+
+  const heading = query ? "Search" : filter || "All works";
 
   const clearSearch = () => { setSearch(""); searchRef.current?.focus(); };
 
   return (
-    <main className="gal-root" aria-label="Photography gallery">
+    <div className="gal-root">
 
       {/* custom cursor (hidden on touch devices via CSS) */}
       <MagneticCursor />
@@ -163,15 +181,15 @@ const GalleryContent = () => {
 
           {/* category nav */}
           <nav className="gal-nav" aria-label="Filter by category">
-            {categories.map((cat) => (
+            {[ALL, ...categories].map((cat) => (
               <button
-                key={cat}
+                key={cat || "all"}
                 onClick={() => { setFilter(cat); setSearch(""); }}
-                aria-pressed={filter === cat}
-                className={`gal-nav__btn ${filter === cat ? "is-active" : ""}`}
+                aria-pressed={!query && filter === cat}
+                className={`gal-nav__btn ${!query && filter === cat ? "is-active" : ""}`}
               >
-                {cat}
-                {filter === cat && (
+                {cat || "All"}
+                {!query && filter === cat && (
                   <motion.span
                     layoutId="tab-line"
                     className="gal-nav__indicator"
@@ -186,7 +204,7 @@ const GalleryContent = () => {
           <div className="gal-title-row">
             <AnimatePresence mode="wait">
               <motion.h1
-                key={filter}
+                key={heading}
                 initial={{ clipPath: "inset(100% 0 0 0)", y: 20 }}
                 animate={{ clipPath: "inset(0% 0 0 0)", y: 0 }}
                 exit={{ clipPath: "inset(0 0 100% 0)", y: -16 }}
@@ -194,7 +212,7 @@ const GalleryContent = () => {
                 className="gal-title"
                 aria-live="polite"
               >
-                {filter || "Gallery"}
+                {heading}
               </motion.h1>
             </AnimatePresence>
 
@@ -221,7 +239,7 @@ const GalleryContent = () => {
               ref={searchRef}
               className="gal-search-input"
               type="search"
-              placeholder={`Search ${filter}…`}
+              placeholder="Search all works…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onFocus={() => setSearchFocused(true)}
@@ -274,8 +292,17 @@ const GalleryContent = () => {
             role="status"
           >
             <span className="gal-empty__icon">∅</span>
-            <p className="gal-empty__msg">No works match <em>{search}</em></p>
-            <button className="gal-empty__clear" onClick={clearSearch}>Clear search</button>
+            {query ? (
+              <>
+                <p className="gal-empty__msg">No works match <em>{search}</em></p>
+                <button className="gal-empty__clear" onClick={clearSearch}>Clear search</button>
+              </>
+            ) : (
+              <>
+                <p className="gal-empty__msg">No works here yet</p>
+                <button className="gal-empty__clear" onClick={() => setFilter(ALL)}>See all works</button>
+              </>
+            )}
           </motion.div>
         ) : (
           <div className="gal-grid">
@@ -284,7 +311,7 @@ const GalleryContent = () => {
                 key={photo.id}
                 photo={photo}
                 index={i}
-                onSelect={() => setSelectedPhoto(photo)}
+                onSelect={openPhoto}
               />
             ))}
           </div>
@@ -304,8 +331,8 @@ const GalleryContent = () => {
           <PhotoDetailOverlay
             photo={selectedPhoto}
             photos={activePhotos}
-            onNavigate={(next) => setSelectedPhoto(next as GalleryPhoto)}
-            onClose={() => setSelectedPhoto(null)}
+            onNavigate={(next) => showPhoto(next as GalleryPhoto)}
+            onClose={closePhoto}
           />
         )}
       </AnimatePresence>
@@ -674,6 +701,7 @@ const GalleryContent = () => {
           background: none;
           color: inherit;
           text-align: left;
+          text-decoration: none;
           cursor: pointer;
         }
         .gal-tile__btn:focus-visible { outline: 2px solid #c9a96e; outline-offset: 3px; }
@@ -763,7 +791,7 @@ const GalleryContent = () => {
           .gal-cursor      { display: none; }
         }
       `}</style>
-    </main>
+    </div>
   );
 };
 
@@ -773,31 +801,24 @@ const GalleryContent = () => {
 interface PhotoCardProps {
   photo: GalleryPhoto;
   index: number;
-  onSelect: () => void;
+  onSelect: (photo: GalleryPhoto) => void;
 }
-
-const fromPrice = (photo: GalleryPhoto) => {
-  const n = (value: unknown) => (Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : 0);
-  const sizes = (photo.sizes || []).filter((size) => size.price !== null && size.price !== undefined && size.price !== "");
-  const cheapestSize = sizes.length ? Math.min(...sizes.map((size) => n(size.price))) : 0;
-  const cheapestFinish = Math.min(n(photo.canvas_price), n(photo.frame_price));
-  const total = n(photo.price ?? photo.amount) + cheapestSize + cheapestFinish;
-  if (!total) return null;
-  return new Intl.NumberFormat("en-KE", {
-    style: "currency",
-    currency: photo.currency || "KES",
-    maximumFractionDigits: 0,
-  }).format(total);
-};
 
 const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
   const [isReady, setIsReady] = useState(false);
-  const forSale = photo.is_for_sale === undefined || (photo.is_for_sale !== false && photo.is_for_sale !== 0 && String(photo.is_for_sale) !== "0");
-  const price = forSale ? fromPrice(photo) : null;
+  const range = isForSale(photo) ? priceRange(photo) : null;
+  const price = range ? formatMoney(range.low, range.currency) : null;
+
+  // A real link (new tab, copy link, search engines), opened in place on a plain click
+  const onClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    onSelect(photo);
+  };
 
   return (
     <article className="gal-tile">
-      <button type="button" className="gal-tile__btn" onClick={onSelect} aria-label={`View ${photo.title}`}>
+      <a href={photoPath(photo)} className="gal-tile__btn" onClick={onClick} aria-label={`View ${displayTitle(photo.title)}`}>
         <div className="gal-tile__frame">
           {photo.url?.trim() && (
             <SmartImage
@@ -818,22 +839,11 @@ const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
           <h3 className="gal-tile__title">{photo.title}</h3>
           {price && <span className="gal-tile__price">from {price}</span>}
         </div>
-      </button>
+      </a>
     </article>
   );
 });
 
 PhotoCard.displayName = "PhotoCard";
 
-/* ─────────────────────────────────────────────────
-   PAGE EXPORT
-───────────────────────────────────────────────── */
-const GalleryPage = () => (
-  <>
-    <Suspense fallback={<div style={{ background: "var(--background)", minHeight: "100svh" }} />}>
-      <GalleryContent />
-    </Suspense>
-  </>
-);
-
-export default GalleryPage;
+export default GalleryClient;

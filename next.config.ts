@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/orders/:id/tracking", destination: "/checkout/tracker?order_id=:id", permanent: false },
       { source: "/orders/:id(\\d+)", destination: "/checkout/tracker?order_id=:id", permanent: false },
+      // The gallery used to live at /pages/gallery (the query string carries over)
+      { source: "/pages/gallery", destination: "/gallery", permanent: true },
       { source: "/admin/:path*", destination: "https://api.isoi-photography.co.ke/", permanent: false },
     ];
   },

@@ -86,7 +86,7 @@ const PaymentsCancelClient = () => {
           {orderId ? (
             <Link href={`/checkout/tracker?order_id=${encodeURIComponent(String(orderId))}`}>View order status</Link>
           ) : null}
-          <Link href="/pages/gallery">Back to gallery</Link>
+          <Link href="/gallery">Back to gallery</Link>
         </div>
       </div>
     </div>

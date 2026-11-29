@@ -29,56 +29,6 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/* Home preloader. Lives here (not styled-jsx) so it is in the initial CSS
-   and covers the page from first paint, before hydration. */
-.home-preloader {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2rem;
-  background: #060606;
-  transition: opacity 0.7s ease, visibility 0.7s ease;
-}
-.home-preloader.is-done {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-.home-preloader__logo {
-  width: 120px;
-  height: auto;
-  animation: preloaderPulse 2.4s ease-in-out infinite;
-}
-.home-preloader__bar {
-  width: 140px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-}
-.home-preloader__fill {
-  height: 100%;
-  background: rgba(255, 255, 255, 0.7);
-  transform-origin: left center;
-  transition: transform 0.3s ease;
-}
-.home-preloader__pct {
-  font-size: 9px;
-  letter-spacing: 0.4em;
-  color: rgba(255, 255, 255, 0.35);
-  font-variant-numeric: tabular-nums;
-}
-@keyframes preloaderPulse {
-  0%, 100% { opacity: 0.55; }
-  50%      { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-preloader__logo { animation: none; }
-}
-
 /* ── Photo protection (see components/ImageGuard.tsx) ── */
 img {
   -webkit-user-drag: none;

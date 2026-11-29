@@ -194,7 +194,7 @@ const AccountPage = () => {
   };
 
   return (
-    <main className="min-h-[100svh] bg-[#070708] px-5 pb-20 pt-28 text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] sm:px-8 md:pt-36">
+    <div className="min-h-[100svh] bg-[#070708] px-5 pb-20 pt-28 text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] sm:px-8 md:pt-36">
       <div className="mx-auto max-w-5xl">
         {loading ? (
           <AccountSkeleton />
@@ -216,7 +216,7 @@ const AccountPage = () => {
                 </p>
               </div>
               <div className="flex gap-3">
-                <Link href="/pages/gallery" className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#070708] transition hover:brightness-110 light:bg-[#1A1A1A] light:text-white">
+                <Link href="/gallery" className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#070708] transition hover:brightness-110 light:bg-[#1A1A1A] light:text-white">
                   Browse prints <ArrowRight size={15} aria-hidden="true" />
                 </Link>
                 <button type="button" onClick={signOut} className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-medium text-white/80 transition hover:border-white/40 hover:text-white light:border-black/15 light:text-black/70 light:hover:border-black/40 light:hover:text-black">
@@ -266,7 +266,7 @@ const AccountPage = () => {
                     <Package size={30} strokeWidth={1.3} className="text-[#c9a96e]" aria-hidden="true" />
                     <p className="mt-4 text-lg font-semibold">No orders yet</p>
                     <p className="mt-1 max-w-sm text-sm text-white/55 light:text-black/55">When you buy a print, you’ll be able to follow it here from payment to delivery.</p>
-                    <Link href="/pages/gallery" className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#070708] light:bg-[#1A1A1A] light:text-white">
+                    <Link href="/gallery" className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#070708] light:bg-[#1A1A1A] light:text-white">
                       Explore the gallery <ArrowRight size={15} aria-hidden="true" />
                     </Link>
                   </div>
@@ -383,7 +383,7 @@ const AccountPage = () => {
       </div>
 
       {detailId !== null && <OrderDetailModal orderId={detailId} onClose={() => setDetailId(null)} />}
-    </main>
+    </div>
   );
 };
 

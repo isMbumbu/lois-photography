@@ -188,7 +188,7 @@ const CollectionItem = ({ col, index }: { col: Collection, index: number }) => {
       className="min-w-[80vw] md:min-w-[42vw] lg:min-w-[35vw] flex-shrink-0 snap-center"
     >
       <Link 
-        href={`/pages/gallery?category=${encodeURIComponent(col.id)}`}
+        href={`/gallery?category=${encodeURIComponent(col.id)}`}
         className="group/card block relative z-10 no-underline"
       >
         <div className="aspect-[4/5] md:aspect-[3/4] relative p-4 bg-white border border-black/[0.03] shadow-xl dark:bg-[#141414] dark:border-white/5 transition-all duration-700 group-hover/card:shadow-2xl group-hover/card:-translate-y-4">

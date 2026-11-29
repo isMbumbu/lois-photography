@@ -258,7 +258,7 @@ const CheckoutContent = () => {
         <AlertCircle size={34} strokeWidth={1.2} aria-hidden="true" />
         <h1 className="co-summary-title">{photo ? "This print isn’t for sale right now" : "We couldn’t find that print"}</h1>
         <p className="co-note">Browse the gallery to choose another piece.</p>
-        <Link href="/pages/gallery" className="co-pay-btn co-inline-btn">Back to gallery</Link>
+        <Link href="/gallery" className="co-pay-btn co-inline-btn">Back to gallery</Link>
       </section>
     );
   }
@@ -383,10 +383,10 @@ const CheckoutContent = () => {
 };
 
 const CheckoutPage = () => (
-  <main className="co-page">
+  <div className="co-page">
     <div className="co-inner">
       <div className="co-topbar">
-        <Link href="/pages/gallery" className="co-back">
+        <Link href="/gallery" className="co-back">
           <ChevronLeft size={15} strokeWidth={1.6} aria-hidden="true" />
           Gallery
         </Link>
@@ -396,7 +396,7 @@ const CheckoutPage = () => (
         <CheckoutContent />
       </Suspense>
     </div>
-  </main>
+  </div>
 );
 
 export default CheckoutPage;

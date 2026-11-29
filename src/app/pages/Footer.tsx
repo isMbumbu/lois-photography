@@ -64,7 +64,7 @@ const Footer: React.FC = () => {
             <p className="text-[10px] uppercase tracking-[0.4em] opacity-40 mb-12">Guernsey | Kenya</p>
             
             <div className="flex flex-wrap justify-center gap-8 text-[10px] uppercase tracking-[0.3em] font-light opacity-60 mb-12">
-                  <a href="/pages/gallery" className="hover:opacity-100 transition-opacity">Gallery</a>
+                  <a href="/gallery" className="hover:opacity-100 transition-opacity">Gallery</a>
                   <a href="/register" className="hover:opacity-100 transition-opacity">Register</a>
                   <button onClick={(e) => { e.preventDefault(); setShowAbout(true); }} className="hover:opacity-100 transition-opacity">About</button>
                   <a href="/contact" className="hover:opacity-100 transition-opacity">Contact</a>

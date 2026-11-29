@@ -84,7 +84,7 @@ const PaymentsSuccessClient = () => {
         )}
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
           <Link href={`/checkout/tracker?order_id=${encodeURIComponent(String(orderId || ""))}`}>Track order</Link>
-          <Link href="/pages/gallery">Back to gallery</Link>
+          <Link href="/gallery">Back to gallery</Link>
         </div>
       </div>
     </div>

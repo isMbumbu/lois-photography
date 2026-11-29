@@ -149,7 +149,7 @@ const TrackerInner = () => {
   };
 
   return (
-    <main className="min-h-[100svh] bg-[#070708] px-5 pb-20 pt-28 text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] sm:px-8 md:pt-36">
+    <div className="min-h-[100svh] bg-[#070708] px-5 pb-20 pt-28 text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] sm:px-8 md:pt-36">
       <div className="mx-auto max-w-4xl">
         {state.kind === "loading" && <TrackerSkeleton />}
         {state.kind === "missing" && <FindOrderForm onFind={(id, email) => router.replace(`/checkout/tracker?order_id=${encodeURIComponent(id)}&email=${encodeURIComponent(email)}`)} />}
@@ -182,7 +182,7 @@ const TrackerInner = () => {
           />
         )}
       </div>
-    </main>
+    </div>
   );
 };
 
@@ -326,7 +326,7 @@ const StatusPanel = ({ order, pickup }: { order: OrderStatus; pickup: boolean })
               {failed && (
                 <Link href={retry} className="inline-flex h-11 items-center rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#070708] light:bg-[#1A1A1A] light:text-white">Try payment again</Link>
               )}
-              <Link href="/pages/gallery" className="inline-flex h-11 items-center rounded-lg border border-white/15 px-5 text-sm light:border-black/15">Browse prints</Link>
+              <Link href="/gallery" className="inline-flex h-11 items-center rounded-lg border border-white/15 px-5 text-sm light:border-black/15">Browse prints</Link>
             </div>
           </div>
         </div>

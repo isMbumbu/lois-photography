@@ -72,7 +72,7 @@ const BringTheWild: React.FC = () => {
                         transition={{ delay: 0.8 }}
                     >
                         <Link 
-                            href="/pages/gallery"
+                            href="/gallery"
                             className="group/btn relative flex items-center gap-10 bg-white/5 hover:bg-white text-white hover:text-black border border-white/20 hover:border-white px-12 py-7 transition-all duration-700 backdrop-blur-md"
                         >
                             <span className="text-[10px] uppercase tracking-[0.8em] font-black">

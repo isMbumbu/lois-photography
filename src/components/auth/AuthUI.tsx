@@ -21,7 +21,7 @@ interface AuthShellProps {
 /** Two-column layout on desktop (photo + form), a single focused column on phones.
     Everything starts below the fixed navbar (8rem tall on desktop) so nothing sits under it. */
 export const AuthShell = ({ eyebrow, title, subtitle, children, footer }: AuthShellProps) => (
-  <main className="min-h-[100svh] bg-[#070708] text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6 lg:px-6 lg:pb-6 lg:pt-32">
+  <div className="min-h-[100svh] bg-[#070708] text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6 lg:px-6 lg:pb-6 lg:pt-32">
     <aside className="relative hidden overflow-hidden rounded-2xl lg:sticky lg:top-32 lg:block lg:h-[calc(100svh-9.5rem)]" aria-hidden="true">
       <SmartImage
         src={getImageUrl(SIDE_PHOTO)}
@@ -47,7 +47,7 @@ export const AuthShell = ({ eyebrow, title, subtitle, children, footer }: AuthSh
         {footer && <div className="mt-8 border-t border-white/10 pt-6 text-sm text-white/60 light:border-black/10 light:text-black/60">{footer}</div>}
       </div>
     </section>
-  </main>
+  </div>
 );
 
 interface AuthFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> {

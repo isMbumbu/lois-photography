@@ -101,7 +101,7 @@ const ContactForm = () => {
           Thank you, {form.name.trim().split(/\s+/)[0]}. We’ll reply to <strong className="text-white light:text-black">{form.email.trim()}</strong>, usually within 48 hours.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/pages/gallery" className="inline-flex h-11 items-center rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#070708] light:bg-[#1A1A1A] light:text-white">
+          <Link href="/gallery" className="inline-flex h-11 items-center rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#070708] light:bg-[#1A1A1A] light:text-white">
             Back to the gallery
           </Link>
           <button
@@ -193,7 +193,7 @@ const ContactForm = () => {
 };
 
 const ContactPage = () => (
-  <main className="min-h-[100svh] bg-[#070708] px-5 pb-20 pt-28 text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] sm:px-8 md:pt-36">
+  <div className="min-h-[100svh] bg-[#070708] px-5 pb-20 pt-28 text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] sm:px-8 md:pt-36">
     <div className="mx-auto grid max-w-5xl gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14">
       <section>
         <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#c9a96e] light:text-[#8a6a35]">Inquiries</p>
@@ -240,7 +240,7 @@ const ContactPage = () => (
         <ContactForm />
       </Suspense>
     </div>
-  </main>
+  </div>
 );
 
 export default ContactPage;

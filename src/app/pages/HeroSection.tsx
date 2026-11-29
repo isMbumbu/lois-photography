@@ -8,8 +8,8 @@ import { getImageUrl } from "@/services/api";
 import { useHomeReady } from "@/components/HomePreloader";
 
 const HeroSection: React.FC = () => {
-  // The home preloader waits for this image (and the rest of the page), so
-  // image and copy animate in together once it lifts.
+  // True once this photo has loaded (or after a short cap), so the photo
+  // and the headline fade in together.
   const imgReady = useHomeReady();
   const textVisible = imgReady;
 
@@ -94,7 +94,7 @@ const HeroSection: React.FC = () => {
             className={`hero-cta ${textVisible ? "is-visible" : ""}`}
             style={{ transitionDelay: "1.05s" }}
           >
-            <Link href="/pages/gallery" className="hero-btn">
+            <Link href="/gallery" className="hero-btn">
               <span>Explore Gallery</span>
               <ArrowRight size={14} className="hero-btn__arrow" aria-hidden="true" />
             </Link>

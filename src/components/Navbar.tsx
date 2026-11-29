@@ -43,7 +43,7 @@ const Navbar: React.FC = () => {
     };
   }, [isMenuOpen]);
 
-  const GALLERY_PATH = "/pages/gallery";
+  const GALLERY_PATH = "/gallery";
 
   useEffect(() => {
     const mountTimer = window.setTimeout(() => {
