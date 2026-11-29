@@ -1,6 +1,14 @@
 import { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Links in emails sent before the tracker moved (e.g. /orders/54) keep working
+  async redirects() {
+    return [
+      { source: "/orders/:id/tracking", destination: "/checkout/tracker?order_id=:id", permanent: false },
+      { source: "/orders/:id(\\d+)", destination: "/checkout/tracker?order_id=:id", permanent: false },
+      { source: "/admin/:path*", destination: "https://api.isoi-photography.co.ke/", permanent: false },
+    ];
+  },
   images: {
     remotePatterns: [
       {

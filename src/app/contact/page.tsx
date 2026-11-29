@@ -1,213 +1,246 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence, Variants } from "framer-motion";
-import { ArrowRight, Check, Plus } from "lucide-react";
+import { Suspense, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Clock, Instagram, Mail, MailCheck, Package } from "lucide-react";
+import { ApiRequestError, submitInquiry, type InquiryPayload } from "@/services/api";
+import { AuthAlert, AuthField, AuthSubmit, EMAIL_PATTERN } from "@/components/auth/AuthUI";
 
-/**
- * Editorial Inquiries Page
- * Aesthetic: High-fashion, minimal, archival.
- */
+const SHOP_EMAIL = "Lusekaisoi98@gmail.com";
+const INSTAGRAM = "https://instagram.com/Isoi_Luseka";
 
-const InquiriesPage = () => {
-  const [submitted, setSubmitted] = useState(false);
-  const [message, setMessage] = useState("");
-  const [identity, setIdentity] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+type Topic = InquiryPayload["topic"];
+const TOPICS: Array<{ id: Topic; label: string; hint: string }> = [
+  { id: "print", label: "Buying a print", hint: "Sizes, framing, availability" },
+  { id: "commission", label: "Commission or licensing", hint: "Shoots, usage rights, collaborations" },
+  { id: "order", label: "Help with an order", hint: "Payment, delivery, changes" },
+  { id: "other", label: "Something else", hint: "Anything you’d like to ask" },
+];
 
-  // Auto-resize textarea logic for a seamless editorial look
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
-    }
-  }, [message]);
+type Field = "name" | "email" | "phone" | "message" | "orderId";
+type Errors = Partial<Record<Field, string>>;
 
-  const containerVariants: Variants = {
-    hidden: { opacity: 0 },
-    visible: { 
-      opacity: 1,
-      transition: { staggerChildren: 0.1, delayChildren: 0.2 }
+const textareaClass =
+  "block w-full min-h-[160px] resize-y rounded-lg border bg-white/[0.04] px-4 py-3 text-base text-white placeholder:text-white/30 transition " +
+  "focus:outline-none focus:ring-2 focus:ring-[#c9a96e]/40 light:bg-white light:text-[#1A1A1A] light:placeholder:text-black/35";
+
+const ContactForm = () => {
+  const params = useSearchParams();
+  const initialTopic = (TOPICS.find((t) => t.id === params.get("topic"))?.id ?? "print") as Topic;
+
+  const [topic, setTopic] = useState<Topic>(initialTopic);
+  const [form, setForm] = useState<Record<Field, string>>({
+    name: "", email: "", phone: "", message: "", orderId: params.get("order") ?? "",
+  });
+  const [honeypot, setHoneypot] = useState("");
+  const [errors, setErrors] = useState<Errors>({});
+  const [failure, setFailure] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  const set = (field: Field) => (value: string) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+  };
+
+  const mailtoFallback = () => {
+    const body = [
+      `Name: ${form.name}`,
+      `Email: ${form.email}`,
+      form.phone && `Phone: ${form.phone}`,
+      topic === "order" && form.orderId && `Order: #${form.orderId}`,
+      "",
+      form.message,
+    ].filter((line) => line !== false && line !== "").join("\n");
+    const topicLabel = TOPICS.find((t) => t.id === topic)?.label ?? "Inquiry";
+    return `mailto:${SHOP_EMAIL}?subject=${encodeURIComponent(`${topicLabel} — ${form.name}`)}&body=${encodeURIComponent(body)}`;
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const found: Errors = {};
+    if (!form.name.trim()) found.name = "Please enter your name.";
+    if (!EMAIL_PATTERN.test(form.email.trim())) found.email = "Please enter a valid email so we can reply.";
+    if (form.message.trim().length < 10) found.message = "Please write a little more about your request.";
+    setErrors(found);
+    setFailure(null);
+    if (Object.keys(found).length) return;
+
+    setSending(true);
+    try {
+      await submitInquiry({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim() || undefined,
+        topic,
+        order_id: topic === "order" ? form.orderId.trim() || undefined : undefined,
+        message: form.message.trim(),
+        website: honeypot,
+      });
+      setSent(true);
+    } catch (error) {
+      const fields = error instanceof ApiRequestError
+        ? (error.payload as { fields?: Errors } | null)?.fields
+        : undefined;
+      if (fields) setErrors(fields);
+      setFailure(error instanceof ApiRequestError && error.status === 429
+        ? error.message
+        : "Your message couldn’t be sent just now.");
+    } finally {
+      setSending(false);
     }
   };
 
-  const itemVariants: Variants = {
-    hidden: { opacity: 0, y: 15 },
-    visible: { 
-      opacity: 1, 
-      y: 0, 
-      transition: { 
-        duration: 1.2, 
-        ease: [0.16, 1, 0.3, 1] as const 
-      } 
-    }
-  };
+  if (sent) {
+    return (
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center light:border-black/10 light:bg-white sm:p-10" role="status">
+        <MailCheck size={36} strokeWidth={1.4} className="mx-auto text-[#c9a96e]" aria-hidden="true" />
+        <h2 className="mt-5 font-serif text-3xl">Message sent</h2>
+        <p className="mx-auto mt-3 max-w-sm text-white/60 light:text-black/60">
+          Thank you, {form.name.trim().split(/\s+/)[0]}. We’ll reply to <strong className="text-white light:text-black">{form.email.trim()}</strong>, usually within 48 hours.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link href="/pages/gallery" className="inline-flex h-11 items-center rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#070708] light:bg-[#1A1A1A] light:text-white">
+            Back to the gallery
+          </Link>
+          <button
+            type="button"
+            onClick={() => { setSent(false); setForm((f) => ({ ...f, message: "" })); }}
+            className="inline-flex h-11 items-center rounded-lg border border-white/15 px-5 text-sm font-medium light:border-black/15"
+          >
+            Send another message
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-[#050505] light:bg-[#F9F8F3] text-white light:text-[#1A1A1A] selection:bg-white light:selection:bg-[#1A1A1A] selection:text-black light:selection:text-white flex flex-col justify-between relative overflow-hidden">
-      {/* Visual Texture */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,#1a1a1a,transparent)] light:bg-[radial-gradient(circle_at_50%_-20%,#ECE7DC,transparent)] pointer-events-none" />
+    <form onSubmit={handleSubmit} noValidate className="space-y-6 rounded-2xl border border-white/10 bg-white/[0.03] p-6 light:border-black/10 light:bg-white sm:p-8">
+      {failure && (
+        <AuthAlert kind="error" title={failure}>
+          You can also <a href={mailtoFallback()} className="font-semibold underline underline-offset-4">email us directly</a>. Your message will be filled in for you.
+        </AuthAlert>
+      )}
 
-      {/* Nav Spacer */}
-      <div className="h-24 md:h-32 w-full shrink-0" />
-
-      <div className="max-w-6xl w-full mx-auto px-6 md:px-12 z-10 flex-grow flex flex-col justify-center">
-        <AnimatePresence mode="wait">
-          {!submitted ? (
-            <motion.div
-              key="form-container"
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              exit={{ opacity: 0, y: -20, transition: { duration: 0.5 } }}
-              className="grid grid-cols-1 lg:grid-cols-12 gap-16 lg:gap-4"
-            >
-              {/* Sidebar Header */}
-              <div className="lg:col-span-4 space-y-8">
-                <motion.div variants={itemVariants} className="space-y-4">
-                  <span className="text-[10px] font-black tracking-[0.6em] text-white/30 light:text-black/30 uppercase block">
-                    Contact // Index
-                  </span>
-                  <h1 className="font-serif text-7xl md:text-8xl italic tracking-tighter leading-[0.8] block">
-                    Inquiry
-                  </h1>
-                </motion.div>
-                
-                <motion.div variants={itemVariants} className="h-px w-12 bg-white/20 light:bg-black/20" />
-                
-                <motion.p variants={itemVariants} className="text-[9px] leading-relaxed uppercase tracking-[0.4em] text-white/40 light:text-black/40 max-w-[240px]">
-                  Archiving your vision through digital acquisition. Expect a manifestation within 48 hours.
-                </motion.p>
-              </div>
-
-              {/* Form Body */}
-              <motion.form 
-                variants={itemVariants}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  // Open user's email client with prefilled message to the artist
-                  const to = "Lusekaisoi98@gmail.com";
-                  const subject = encodeURIComponent(`Inquiry from ${identity || "Website"}`);
-                  const bodyLines = [] as string[];
-                  if (identity) bodyLines.push(`Name: ${identity}`);
-                  if (contactEmail) bodyLines.push(`Contact: ${contactEmail}`);
-                  if (message) bodyLines.push(`\nMessage:\n${message}`);
-                  const body = encodeURIComponent(bodyLines.join("\n\n"));
-                  window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
-                  setSubmitted(true);
-                }}
-                className="lg:col-span-8 space-y-20 lg:pl-20"
+      <fieldset>
+        <legend className="mb-3 text-sm font-medium text-white/85 light:text-black/80">What can we help with?</legend>
+        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+          {TOPICS.map(({ id, label, hint }) => {
+            const active = topic === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setTopic(id)}
+                className={`rounded-lg border px-4 py-3 text-left transition ${
+                  active
+                    ? "border-[#c9a96e] bg-[#c9a96e]/10"
+                    : "border-white/12 hover:border-white/30 light:border-black/12 light:hover:border-black/30"
+                }`}
               >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-                  <FormField label="01. Identity" placeholder="Full Name" required value={identity} onChange={(e:any)=>setIdentity(e.target.value)} />
-                  <FormField label="02. Contact" placeholder="Email Address" type="email" required value={contactEmail} onChange={(e:any)=>setContactEmail(e.target.value)} />
-                </div>
+                <span className="block text-sm font-semibold">{label}</span>
+                <span className="mt-0.5 block text-xs text-white/50 light:text-black/50">{hint}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
 
-                <div className="group space-y-4">
-                  <div className="flex justify-between items-end border-b border-white/10 light:border-black/10 group-focus-within:border-white light:group-focus-within:border-[#1A1A1A] transition-colors duration-700">
-                    <div className="space-y-4 w-full">
-                        <label className="text-[9px] uppercase tracking-[0.4em] text-white/20 light:text-black/20 font-bold group-focus-within:text-white light:group-focus-within:text-[#1A1A1A] transition-colors">
-                        03. The Concept
-                        </label>
-                        <textarea 
-                        ref={textareaRef}
-                        required 
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        placeholder="Detail the scope of your request..."
-                        className="w-full bg-transparent py-4 outline-none font-serif text-2xl md:text-3xl italic placeholder:text-white/[0.03] light:placeholder:text-black/[0.03] resize-none min-h-[60px]"
-                        />
-                    </div>
-                    <Plus size={16} className="mb-6 text-white/20 light:text-black/20 group-focus-within:rotate-90 group-focus-within:text-white light:group-focus-within:text-[#1A1A1A] transition-all duration-700" />
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-10 group">
-                  <button 
-                    type="submit"
-                    className="relative px-14 py-6 border border-white/10 light:border-black/10 rounded-full overflow-hidden transition-all duration-1000 hover:border-white/40 light:hover:border-black/40"
-                  >
-                    <span className="relative z-10 text-[10px] uppercase tracking-[0.5em] font-black group-hover:text-black light:group-hover:text-white transition-colors duration-500">
-                      Transmit Data
-                    </span>
-                    <div className="absolute inset-0 bg-white light:bg-[#1A1A1A] translate-y-full group-hover:translate-y-0 transition-transform duration-[600px] ease-[0.16, 1, 0.3, 1]" />
-                  </button>
-                  <div className="hidden md:flex items-center gap-4 opacity-20 group-hover:opacity-100 transition-opacity duration-700">
-                    <span className="text-[8px] uppercase tracking-[0.4em]">Ready</span>
-                    <ArrowRight size={18} strokeWidth={1} className="group-hover:translate-x-3 transition-transform duration-700" />
-                  </div>
-                </div>
-              </motion.form>
-            </motion.div>
-          ) : (
-            <SuccessState onReset={() => setSubmitted(false)} />
-          )}
-        </AnimatePresence>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <AuthField id="contact-name" label="Your name" value={form.name} onChange={set("name")} error={errors.name} autoComplete="name" />
+        <AuthField id="contact-email" label="Email" type="email" inputMode="email" value={form.email} onChange={set("email")} error={errors.email} autoComplete="email" />
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <AuthField id="contact-phone" label="Phone (optional)" type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} error={errors.phone} autoComplete="tel" placeholder="0712 345 678" />
+        {topic === "order" && (
+          <AuthField id="contact-order" label="Order number (optional)" inputMode="numeric" value={form.orderId} onChange={set("orderId")} placeholder="e.g. 54" />
+        )}
       </div>
 
-      {/* Archival Footer */}
-      <footer className="w-full py-10 px-6 md:px-12 flex justify-between items-end">
-        <div className="space-y-2">
-          <div className="flex gap-4 items-center">
-            <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-            <p className="text-[8px] uppercase tracking-[0.8em] font-bold">Systems Active</p>
-          </div>
-          <p className="text-[7px] uppercase tracking-[0.5em] text-white/20 light:text-black/20">ISOI LUSEKA © 2026</p>
-        </div>
-        <div className="text-right">
-          <p className="text-[8px] uppercase tracking-[0.8em] font-bold">Nairobi // KE</p>
-          <p className="text-[7px] uppercase tracking-[0.5em] text-white/20 light:text-black/20">36.8219° E, 1.2921° S</p>
-        </div>
-      </footer>
-    </main>
+      <div>
+        <label htmlFor="contact-message" className="mb-1.5 block text-sm font-medium text-white/85 light:text-black/80">Message</label>
+        <textarea
+          id="contact-message"
+          value={form.message}
+          onChange={(event) => set("message")(event.target.value)}
+          aria-invalid={Boolean(errors.message)}
+          aria-describedby={errors.message ? "contact-message-error" : undefined}
+          placeholder={topic === "commission" ? "Tell us about the shoot or how you’d like to use the image, plus dates and budget if you have them." : "How can we help?"}
+          className={`${textareaClass} ${errors.message ? "border-rose-400/70" : "border-white/15 focus:border-[#c9a96e] light:border-black/15 light:focus:border-[#8a6a35]"}`}
+        />
+        {errors.message && <p id="contact-message-error" className="mt-1.5 text-[0.8rem] text-rose-400 light:text-rose-700">{errors.message}</p>}
+      </div>
+
+      {/* Honeypot for bots: hidden from people and screen readers */}
+      <input
+        type="text"
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        value={honeypot}
+        onChange={(event) => setHoneypot(event.target.value)}
+        className="absolute left-[-9999px] h-0 w-0 opacity-0"
+        aria-hidden="true"
+      />
+
+      <AuthSubmit loading={sending} loadingText="Sending…">Send message</AuthSubmit>
+    </form>
   );
 };
 
-/* --- Sub-Components --- */
+const ContactPage = () => (
+  <main className="min-h-[100svh] bg-[#070708] px-5 pb-20 pt-28 text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] sm:px-8 md:pt-36">
+    <div className="mx-auto grid max-w-5xl gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14">
+      <section>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#c9a96e] light:text-[#8a6a35]">Inquiries</p>
+        <h1 className="mt-3 font-serif text-4xl tracking-tight sm:text-5xl">Let’s talk</h1>
+        <p className="mt-4 max-w-md leading-relaxed text-white/60 light:text-black/60">
+          Questions about a print, a commission, licensing an image or an existing order. Send a message and Isoi will get back to you personally.
+        </p>
 
-const FormField = ({ label, ...props }: any) => (
-  <div className="group space-y-4">
-    <label className="text-[9px] uppercase tracking-[0.4em] text-white/20 light:text-black/20 font-bold group-focus-within:text-white light:group-focus-within:text-[#1A1A1A] transition-colors">
-      {label}
-    </label>
-    <input 
-      {...props}
-      className="w-full bg-transparent border-b border-white/10 light:border-black/10 py-4 outline-none focus:border-white light:focus:border-[#1A1A1A] transition-all duration-700 font-serif text-2xl italic placeholder:text-white/[0.03] light:placeholder:text-black/[0.03]"
-    />
-  </div>
+        <ul className="mt-8 space-y-5">
+          <li className="flex gap-4">
+            <Clock size={20} className="mt-0.5 shrink-0 text-[#c9a96e]" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Replies within 48 hours</p>
+              <p className="text-sm text-white/55 light:text-black/55">Usually much sooner.</p>
+            </div>
+          </li>
+          <li className="flex gap-4">
+            <Mail size={20} className="mt-0.5 shrink-0 text-[#c9a96e]" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Email</p>
+              <a href={`mailto:${SHOP_EMAIL}`} className="text-sm text-white/70 underline-offset-4 hover:underline light:text-black/70">{SHOP_EMAIL}</a>
+            </div>
+          </li>
+          <li className="flex gap-4">
+            <Instagram size={20} className="mt-0.5 shrink-0 text-[#c9a96e]" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Instagram</p>
+              <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer" className="text-sm text-white/70 underline-offset-4 hover:underline light:text-black/70">@Isoi_Luseka</a>
+            </div>
+          </li>
+          <li className="flex gap-4">
+            <Package size={20} className="mt-0.5 shrink-0 text-[#c9a96e]" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Already ordered?</p>
+              <p className="text-sm text-white/55 light:text-black/55">
+                Track it in <Link href="/account" className="underline underline-offset-4">your account</Link> or from the link in your order email.
+              </p>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <Suspense fallback={<div className="h-[560px] animate-pulse rounded-2xl bg-white/[0.04] light:bg-black/[0.04]" />}>
+        <ContactForm />
+      </Suspense>
+    </div>
+  </main>
 );
 
-const SuccessState = ({ onReset }: { onReset: () => void }) => (
-  <motion.div 
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    className="max-w-2xl mx-auto text-center space-y-16 py-20"
-  >
-    <div className="relative inline-block">
-      <motion.div 
-        initial={{ scale: 0, rotate: -45 }}
-        animate={{ scale: 1, rotate: 0 }}
-        transition={{ type: "spring", damping: 15, stiffness: 100 }}
-        className="w-24 h-24 border border-white/10 light:border-black/10 rounded-full flex items-center justify-center mx-auto bg-white/[0.02] light:bg-black/[0.02]"
-      >
-         <Check size={32} strokeWidth={1} />
-      </motion.div>
-    </div>
-    <div className="space-y-8">
-      <h2 className="font-serif text-6xl md:text-8xl italic tracking-tighter leading-none">Archived.</h2>
-      <p className="text-[10px] uppercase tracking-[0.8em] text-white/30 light:text-black/30 leading-loose max-w-md mx-auto">
-        Your inquiry has been successfully logged into the terminal.
-      </p>
-    </div>
-    <button 
-      onClick={onReset} 
-      className="group inline-flex flex-col items-center gap-4 pt-12"
-    >
-      <span className="text-[8px] uppercase tracking-[0.6em] text-white/20 light:text-black/20 group-hover:text-white light:group-hover:text-[#1A1A1A] transition-colors">Terminate & Restart</span>
-      <div className="w-px h-12 bg-white/10 light:bg-black/10 group-hover:h-20 group-hover:bg-white light:group-hover:bg-[#1A1A1A] transition-all duration-700" />
-    </button>
-  </motion.div>
-);
-
-export default InquiriesPage;
+export default ContactPage;

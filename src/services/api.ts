@@ -130,6 +130,30 @@ export const createOrder = async (payload: CreateOrderPayload): Promise<OrderRes
   };
 };
 
+export interface InquiryPayload {
+  name: string;
+  email: string;
+  phone?: string;
+  topic: "print" | "commission" | "order" | "other";
+  order_id?: string;
+  message: string;
+  website?: string; // honeypot, always empty for real visitors
+}
+
+/** Sends the contact form to the API, which emails the shop. */
+export const submitInquiry = async (payload: InquiryPayload) => {
+  const response = await fetch(`${API_BASE}/inquiries`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiRequestError(data?.error || `Request failed: ${response.status}`, response.status, data);
+  }
+  return data as { success: boolean; delivered?: boolean };
+};
+
 export type PaymentMethodsAvailable = { mpesa: boolean; paypal: boolean; stripe?: boolean };
 
 /** Which payment methods are set up on the server. If the check fails, assume all are. */

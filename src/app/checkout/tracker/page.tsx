@@ -1,535 +1,453 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
-
-import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Check, Loader2, Truck, RefreshCw, AlertTriangle } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  AlertTriangle, Check, CircleSlash, Clock, Loader2, MapPin, MessageCircle, Package, RefreshCw, Smartphone, Store, Truck,
+} from "lucide-react";
+import SmartImage from "@/components/SmartImage";
+import { fetchPhotos } from "@/services/api";
+import { AuthField, AuthSubmit } from "@/components/auth/AuthUI";
 
-import { ApiRequestError } from "@/services/api";
-import ScrollSignal from "@/components/ScrollSignal";
-
-type TrackerStatus = "pending" | "paid" | "failed" | "unknown";
-
-type PaymentTx = {
-  id?: number | string;
-  order_id?: number | string;
-  receipt_number?: string;
-  result_code?: string | number;
-  raw_response?: unknown;
+/* Shape returned by GET /orders/:id/status once the visitor is verified */
+interface OrderStatus {
+  order_id: number;
+  status: string;
+  amount: string;
+  currency: string;
   created_at?: string;
-};
-
-type TrackResponse = {
-  order?: {
-    id?: number | string;
-    status?: TrackerStatus | string;
-    payment_status?: string;
-    payment_method?: string;
-    amount?: number;
-    currency?: string;
-    created_at?: string;
-    updated_at?: string;
-    customer_email?: string;
-    customer_phone?: string;
-    customer_name?: string;
-    delivery_address?: {
-      address_line_1?: string;
-      city?: string;
-      country?: string;
-    };
-  };
-  payment_transactions?: PaymentTx[];
-  tracking?: {
-    tracking_code?: string;
-    courier?: string;
-    timeline?: Array<{ label: string; at?: string; detail?: string }>;
-  };
-};
-
-type StoredOrderContact = {
-  email?: string;
-  phone?: string;
-};
-
-const statusToUI = (s?: string | null): { label: string; kind: "success" | "warning" | "error" | "neutral" } => {
-  switch (String(s || "").toLowerCase()) {
-    case "paid":
-      return { label: "Paid", kind: "success" };
-    case "pending":
-    case "created":
-      return { label: "Pending", kind: "warning" };
-    case "failed":
-    case "cancelled":
-    case "payment_failed":
-      return { label: "Payment failed", kind: "error" };
-    case "processing":
-      return { label: "Processing", kind: "neutral" };
-    default:
-      return { label: "Processing", kind: "neutral" };
-  }
-};
-
-export default function CheckoutTrackerPage() {
-  return (
-    <Suspense fallback={<div className="min-h-[100svh] bg-[#060608] light:bg-[#F9F8F3]" />}>
-      <CheckoutTrackerInner />
-    </Suspense>
-  );
+  customer_name?: string | null;
+  photo?: { id?: number | string | null; title?: string | null };
+  size?: string | null;
+  finish?: string | null;
+  fulfilment?: { type?: string; city?: string | null; country?: string | null; pickup_location?: string | null };
+  payment_method?: string | null;
+  current_stage?: string;
+  timeline?: Array<{ stage: string; at: string; note?: string | null }>;
 }
 
-const readStoredOrderContact = (orderId: string | null): StoredOrderContact => {
-  if (!orderId || typeof window === "undefined") return {};
+type LoadState =
+  | { kind: "loading" }
+  | { kind: "ready"; order: OrderStatus }
+  | { kind: "verify"; message?: string }
+  | { kind: "missing" }
+  | { kind: "error"; message: string };
 
+const STAGES = [
+  { id: "payment_confirmed", label: "Payment confirmed", pickupLabel: "Payment confirmed", hint: "We’ve received your payment." },
+  { id: "processing", label: "Preparing your print", pickupLabel: "Preparing your print", hint: "Your print is being prepared." },
+  { id: "print_shop", label: "At the print shop", pickupLabel: "At the print shop", hint: "Your print is being produced and finished." },
+  { id: "in_transit", label: "On its way", pickupLabel: "Ready for pickup", hint: "It has left us and is heading to you." },
+  { id: "delivered", label: "Delivered", pickupLabel: "Collected", hint: "Enjoy your print!" },
+] as const;
+
+const PAYMENT_LABEL: Record<string, string> = { mpesa: "M-Pesa", paypal: "PayPal / card", stripe: "Card" };
+const POLL_MS = 8000;
+
+const money = (amount: string | number, currency: string) =>
+  new Intl.NumberFormat("en-KE", { style: "currency", currency: currency || "KES", maximumFractionDigits: 0 }).format(Number(amount) || 0);
+
+const when = (value?: string, withTime = false) => {
+  if (!value) return "";
+  const date = new Date(value.replace(" ", "T"));
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString(undefined, withTime
+    ? { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }
+    : { day: "numeric", month: "short", year: "numeric" });
+};
+
+const readStoredContact = (orderId: string) => {
   try {
-    const raw = window.localStorage.getItem(`order:${orderId}:contact`);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as StoredOrderContact;
-    return {
-      email: typeof parsed.email === "string" ? parsed.email : undefined,
-      phone: typeof parsed.phone === "string" ? parsed.phone : undefined,
-    };
+    const parsed = JSON.parse(window.localStorage.getItem(`order:${orderId}:contact`) || "{}");
+    return { email: typeof parsed.email === "string" ? parsed.email : "", phone: typeof parsed.phone === "string" ? parsed.phone : "" };
   } catch {
-    return {};
+    return { email: "", phone: "" };
   }
 };
 
-const normalizeTrackResponse = (payload: unknown): TrackResponse => {
-  if (!payload || typeof payload !== "object") return {};
-  const record = payload as Record<string, unknown>;
-
-  if (record.order || record.payment_transactions || record.tracking) {
-    return payload as TrackResponse;
-  }
-
-  return {
-    order: {
-      id: record.id as string | number | undefined,
-      status: record.status as string | undefined,
-      payment_status: record.payment_status as string | undefined,
-      payment_method: record.payment_method as string | undefined,
-      amount: record.amount as number | undefined,
-      currency: record.currency as string | undefined,
-      created_at: record.created_at as string | undefined,
-      updated_at: record.updated_at as string | undefined,
-      customer_email: record.customer_email as string | undefined,
-      customer_phone: record.customer_phone as string | undefined,
-      customer_name: record.customer_name as string | undefined,
-      delivery_address: record.delivery_address as Record<string, unknown> | undefined,
-    },
-    payment_transactions: Array.isArray(record.payment_transactions) ? record.payment_transactions as PaymentTx[] : undefined,
-    tracking: record.tracking as TrackResponse["tracking"],
-  };
-};
-
-const fetchOrderSnapshot = async (
-  orderId: string,
-  email?: string | null,
-  phone?: string | null,
-) => {
-  const token = typeof window !== "undefined" ? window.localStorage.getItem("authToken") : null;
+const fetchStatus = async (orderId: string, email: string, phone: string): Promise<LoadState> => {
   const params = new URLSearchParams();
   if (email) params.set("email", email);
   if (phone) params.set("phone", phone);
-  const query = params.toString() ? `?${params.toString()}` : "";
-  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
-
-  const trackingRes = await fetch(`/api/orders/${encodeURIComponent(orderId)}/tracking${query}`, {
-    headers,
+  const token = window.localStorage.getItem("authToken");
+  const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/status?${params}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    cache: "no-store",
   });
-
-  if (trackingRes.ok) {
-    return normalizeTrackResponse(await trackingRes.json());
+  const data = await response.json().catch(() => null);
+  if (response.ok && data?.order_id) return { kind: "ready", order: data as OrderStatus };
+  if (response.status === 403) {
+    return { kind: "verify", message: email || phone ? "Those details don’t match this order. Please check and try again." : undefined };
   }
-
-  const trackingBody = await trackingRes.json().catch(() => null);
-
-  const statusRes = await fetch(`/api/orders/${encodeURIComponent(orderId)}/status${query}`, {
-    headers,
-  });
-
-  if (!statusRes.ok) {
-    const statusBody = await statusRes.json().catch(() => null);
-    throw new ApiRequestError(
-      statusBody?.message || statusBody?.error || trackingBody?.message || "Failed to load tracking",
-      statusRes.status,
-      statusBody,
-    );
-  }
-
-  return normalizeTrackResponse(await statusRes.json());
+  if (response.status === 404) return { kind: "error", message: `We couldn’t find order #${orderId}.` };
+  return { kind: "error", message: "We couldn’t load this order right now. Please try again in a moment." };
 };
 
-const CheckoutTrackerInner = () => {
-  const searchParams = useSearchParams();
-  const orderId = searchParams.get("order_id");
-  const queryEmail = searchParams.get("email");
-  const queryPhone = searchParams.get("phone");
-  const storedContact = useMemo(() => readStoredOrderContact(orderId), [orderId]);
+/* ── Page ─────────────────────────────────────────────────────────────── */
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [data, setData] = useState<TrackResponse | null>(null);
-  const [tick, setTick] = useState(0);
+const TrackerInner = () => {
+  const router = useRouter();
+  const params = useSearchParams();
+  const orderId = params.get("order_id") || "";
+  const queryEmail = params.get("email") || "";
+  const queryPhone = params.get("phone") || "";
 
-  const ui = useMemo(() => statusToUI(data?.order?.status), [data]);
-  const orderStatus = useMemo(() => String(data?.order?.status || data?.order?.payment_status || "unknown").toLowerCase(), [data]);
-  const canRetryPayment = useMemo(
-    () => !!orderId && ["failed", "cancelled", "payment_failed", "pending", "created"].includes(orderStatus) && orderStatus !== "paid",
-    [orderId, orderStatus],
-  );
-  const retryLink = orderId ? `/checkout?order_id=${encodeURIComponent(orderId)}` : "/checkout";
+  const [state, setState] = useState<LoadState>(orderId ? { kind: "loading" } : { kind: "missing" });
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
 
-  const refreshOrder = async () => {
+  const load = useCallback(async () => {
     if (!orderId) return;
-    setLoading(true);
-    try {
-      setError(null);
-      const json = await fetchOrderSnapshot(
-        orderId,
-        queryEmail || storedContact.email,
-        queryPhone || storedContact.phone,
-      );
-      setData(json);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "Failed to load tracking";
-      setError(msg);
-      setData(null);
-    } finally {
-      setLoading(false);
-    }
+    const stored = readStoredContact(orderId);
+    const next = await fetchStatus(orderId, queryEmail || stored.email, queryPhone || stored.phone)
+      .catch(() => ({ kind: "error", message: "We couldn’t reach the server. Check your connection and try again." }) as LoadState);
+    setState((current) => (next.kind === "error" && current.kind === "ready" ? current : next)); // keep showing data on a failed poll
+    setCheckedAt(new Date());
+  }, [orderId, queryEmail, queryPhone]);
+
+  useEffect(() => {
+    if (!orderId) return;
+    let alive = true;
+    fetchStatus(orderId, queryEmail || readStoredContact(orderId).email, queryPhone || readStoredContact(orderId).phone)
+      .catch(() => ({ kind: "error", message: "We couldn’t reach the server. Check your connection and try again." }) as LoadState)
+      .then((next) => {
+        if (!alive) return;
+        setState(next);
+        setCheckedAt(new Date());
+      });
+    return () => { alive = false; };
+  }, [orderId, queryEmail, queryPhone]);
+
+  // While waiting for payment, check again every few seconds (M-Pesa confirms in the background)
+  const waitingForPayment = state.kind === "ready" && state.order.status === "pending";
+  useEffect(() => {
+    if (!waitingForPayment) return;
+    const timer = window.setInterval(load, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [waitingForPayment, load]);
+
+  // Thumbnail from the shared, cached photo list
+  const photoId = state.kind === "ready" ? state.order.photo?.id : undefined;
+  useEffect(() => {
+    if (!photoId) return;
+    let alive = true;
+    (fetchPhotos() as Promise<Array<{ id: string | number; url?: string }>>)
+      .then((photos) => {
+        const match = photos.find((p) => String(p.id) === String(photoId));
+        if (alive && match?.url) setPhotoUrl(match.url);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [photoId]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
   };
 
-  useEffect(() => {
-    let alive = true;
-    const run = async () => {
-      if (!orderId) {
-        setError("Missing order_id");
-        setLoading(false);
-        return;
-      }
+  return (
+    <main className="min-h-[100svh] bg-[#070708] px-5 pb-20 pt-28 text-white light:bg-[#F9F8F3] light:text-[#1A1A1A] sm:px-8 md:pt-36">
+      <div className="mx-auto max-w-4xl">
+        {state.kind === "loading" && <TrackerSkeleton />}
+        {state.kind === "missing" && <FindOrderForm onFind={(id, email) => router.replace(`/checkout/tracker?order_id=${encodeURIComponent(id)}&email=${encodeURIComponent(email)}`)} />}
+        {state.kind === "verify" && (
+          <VerifyForm
+            orderId={orderId}
+            message={state.message}
+            onSubmit={(email) => router.replace(`/checkout/tracker?order_id=${encodeURIComponent(orderId)}&email=${encodeURIComponent(email)}`)}
+          />
+        )}
+        {state.kind === "error" && (
+          <div className="mx-auto max-w-md rounded-2xl border border-white/10 p-8 text-center light:border-black/10">
+            <AlertTriangle size={30} className="mx-auto text-amber-400" aria-hidden="true" />
+            <p className="mt-4 font-semibold">{state.message}</p>
+            <div className="mt-6 flex justify-center gap-3">
+              <button type="button" onClick={refresh} className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm light:border-black/15">
+                <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden="true" /> Try again
+              </button>
+              <Link href="/contact?topic=order" className="inline-flex h-11 items-center rounded-lg bg-[#c9a96e] px-4 text-sm font-semibold text-[#070708] light:bg-[#1A1A1A] light:text-white">Contact us</Link>
+            </div>
+          </div>
+        )}
+        {state.kind === "ready" && (
+          <OrderView
+            order={state.order}
+            photoUrl={photoUrl}
+            checkedAt={checkedAt}
+            refreshing={refreshing}
+            onRefresh={refresh}
+          />
+        )}
+      </div>
+    </main>
+  );
+};
 
-      try {
-        setError(null);
-        const json = await fetchOrderSnapshot(
-          orderId,
-          queryEmail || storedContact.email,
-          queryPhone || storedContact.phone,
-        );
-        if (!alive) return;
-        setData(json);
-      } catch (e: unknown) {
-        if (!alive) return;
-        const msg = e instanceof Error ? e.message : "Failed to load tracking";
-        setError(msg);
-        setData(null);
-      } finally {
-        if (alive) setLoading(false);
-      }
-    };
+/* ── Order view ───────────────────────────────────────────────────────── */
 
-    run();
-
-    const interval = window.setInterval(() => {
-      setTick((t) => t + 1);
-    }, 10000);
-
-    return () => {
-      alive = false;
-      window.clearInterval(interval);
-    };
-  }, [orderId, queryEmail, queryPhone, storedContact.email, storedContact.phone]);
-
-  useEffect(() => {
-    if (loading) return;
-    if (!orderId) return;
-
-    const terminal = ["paid", "failed", "cancelled"].includes(String(data?.order?.status || "").toLowerCase());
-    if (terminal) return;
-
-    let alive = true;
-    const run = async () => {
-      try {
-        const json = await fetchOrderSnapshot(
-          orderId,
-          queryEmail || storedContact.email,
-          queryPhone || storedContact.phone,
-        );
-        if (!alive) return;
-        setData(json);
-      } catch {
-        // ignore polling errors
-      }
-    };
-    run();
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick]);
-
-  const timeline = data?.tracking?.timeline ?? [];
-  const createdAt = data?.order?.created_at;
-  const updatedAt = data?.order?.updated_at;
+const OrderView = ({ order, photoUrl, checkedAt, refreshing, onRefresh }: {
+  order: OrderStatus; photoUrl: string | null; checkedAt: Date | null; refreshing: boolean; onRefresh: () => void;
+}) => {
+  const pickup = order.fulfilment?.type === "pickup";
+  const firstName = (order.customer_name || "").trim().split(/\s+/)[0];
+  const spec = [order.size, order.finish === "frame" ? "Framed" : order.finish === "canvas" ? "Canvas" : null].filter(Boolean).join(" · ");
+  const where = pickup
+    ? `Pickup${order.fulfilment?.pickup_location ? ` at ${order.fulfilment.pickup_location}` : ""}`
+    : `Delivery${order.fulfilment?.city ? ` to ${[order.fulfilment.city, order.fulfilment.country].filter(Boolean).join(", ")}` : ""}`;
 
   return (
-    <div className="min-h-[100svh] bg-[#060608] light:bg-[#F9F8F3] text-[#f0f0f4] light:text-[#1A1A1A]">
-      <ScrollSignal label="Track" />
-      <style jsx>{`
-        :global(:root) { --tk-ink: 240,240,244; --tk-card: rgba(13,13,16,0.88); --tk-ok: #c7f5e6; }
-        :global([data-theme="light"]) { --tk-ink: 26,26,26; --tk-card: #FFFFFF; --tk-ok: #047857; }
-        .wrap { padding: 7rem 1.5rem 5rem; max-width: 980px; margin: 0 auto; }
-        .card { border: 1px solid rgba(var(--tk-ink),0.08); background: var(--tk-card); border-radius: 2px; }
-        .top { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom: 2.5rem; }
-        .back { color: rgba(var(--tk-ink),0.38); text-decoration:none; font-weight:800; letter-spacing:0.42em; text-transform:uppercase; font-size:0.6rem; display:flex; align-items:center; gap:0.5rem; }
-        .back:hover { color: rgba(var(--tk-ink),0.85); }
-        .title { font-family: 'Playfair Display', Georgia, serif; font-size: clamp(2.4rem, 5vw, 4.2rem); font-style: italic; letter-spacing:-0.02em; margin: 0.25rem 0 0; }
-        .status { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin-top:1rem; }
-        .pill { padding: 0.9rem 1.1rem; border-radius: 2px; border: 1px solid rgba(var(--tk-ink),0.08); }
-        .pill.success { border-color: rgba(52,211,153,0.22); background: rgba(52,211,153,0.08); }
-        .pill.warning { border-color: rgba(251,191,36,0.22); background: rgba(251,191,36,0.07); }
-        .pill.error { border-color: rgba(248,113,113,0.22); background: rgba(248,113,113,0.07); }
-        .pill.neutral { border-color: rgba(var(--tk-ink),0.10); background: rgba(var(--tk-ink),0.04); }
-        .label { font-size:0.55rem; font-weight:900; letter-spacing:0.45em; text-transform:uppercase; color: rgba(var(--tk-ink),0.38); }
-        .actionRow { display:flex; flex-wrap:wrap; gap:0.75rem; margin-top:1rem; }
-        .actionButton { padding:0.95rem 1.25rem; border-radius:999px; border:1px solid rgba(var(--tk-ink),0.12); background: rgba(var(--tk-ink),0.06); color: rgb(var(--tk-ink)); font-weight:700; text-transform:uppercase; letter-spacing:0.18em; cursor:pointer; transition: transform 0.15s, background 0.15s; }
-        .actionButton:hover:not(:disabled) { background: rgba(var(--tk-ink),0.12); transform: translateY(-1px); }
-        .actionButton:disabled { opacity:0.4; cursor:not-allowed; }
-        .secondaryButton { background: rgba(110,231,183,0.12); border-color: rgba(110,231,183,0.22); color: var(--tk-ok); }
-        .value { font-family: 'Playfair Display', Georgia, serif; font-size: 1.9rem; font-style: italic; margin-top: 0.4rem; color: rgba(var(--tk-ink),0.95); }
-        .grid { display:grid; grid-template-columns: 1fr; gap: 1.2rem; }
-        @media(min-width: 900px){ .grid { grid-template-columns: 1fr 360px; } }
-        .section { padding: 1.4rem 1.5rem; }
-        .row { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; padding: 0.7rem 0; border-bottom: 1px solid rgba(var(--tk-ink),0.06); }
-        .row:last-child { border-bottom:none; }
-        .k { font-size:0.6rem; letter-spacing:0.4em; text-transform:uppercase; font-weight:900; color: rgba(var(--tk-ink),0.30); }
-        .v { font-size:0.9rem; color: rgba(var(--tk-ink),0.78); }
-        .timelineItem { padding: 0.85rem 0; border-bottom: 1px solid rgba(var(--tk-ink),0.06); }
-        .timelineItem:last-child { border-bottom:none; }
-        .tlTop { display:flex; justify-content:space-between; gap:1rem; }
-        .tlLabel { font-weight:900; letter-spacing:0.25em; text-transform:uppercase; font-size:0.65rem; color: rgba(var(--tk-ink),0.72); }
-        .tlAt { color: rgba(var(--tk-ink),0.32); font-size:0.7rem; font-weight:700; }
-        .muted { color: rgba(var(--tk-ink),0.38); }
-        .errorBox { border-color: rgba(248,113,113,0.22); background: rgba(248,113,113,0.07); padding: 1.1rem 1.25rem; border-radius: 2px; display:flex; gap:0.8rem; align-items:flex-start; }
-      `}</style>
-
-      <div className="wrap">
-        <div className="top">
-          <Link className="back" href="/pages/gallery">
-            Back
-          </Link>
-          <div style={{ textAlign: "right" }}>
-            <div className="label">Order Tracking</div>
-            <div className="muted" style={{ fontWeight: 700 }}>
-              {orderId ? `#${orderId}` : "—"}
-            </div>
-          </div>
+    <>
+      <header className="flex flex-col gap-4 border-b border-white/10 pb-8 light:border-black/10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#c9a96e] light:text-[#8a6a35]">
+            Order #{order.order_id}{order.created_at ? ` · placed ${when(order.created_at)}` : ""}
+          </p>
+          <h1 className="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">
+            <Headline order={order} pickup={pickup} />
+          </h1>
+          {firstName && <p className="mt-2 text-white/55 light:text-black/55">Thanks for your order, {firstName}.</p>}
         </div>
+        <button
+          type="button"
+          onClick={onRefresh}
+          className="inline-flex items-center gap-2 self-start text-sm text-white/55 hover:text-white light:text-black/55 light:hover:text-black sm:self-auto"
+        >
+          <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
+          {checkedAt ? `Updated ${checkedAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "Refresh"}
+        </button>
+      </header>
 
-        <h1 className="title">Your delivery is being archived.</h1>
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section aria-label="Order status">
+          <StatusPanel order={order} pickup={pickup} />
+        </section>
 
-        <div className="status">
-          <div className={`pill ${ui.kind}`}>
-            <div className="label">Status</div>
-            <div className="value">
-              {loading ? "Checking…" : ui.label}
-            </div>
-          </div>
-
-          <div className="pill neutral" style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            {loading ? (
-              <Loader2 className="animate-spin" size={18} />
-            ) : (
-              <RefreshCw size={18} />
-            )}
-            <div>
-              <div className="label">Updates</div>
-              <div className="muted" style={{ fontWeight: 800, marginTop: 4 }}>
-                Polling every 10s
+        <aside className="h-fit space-y-4 lg:sticky lg:top-36">
+          <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4 light:border-black/10 light:bg-white">
+            <div className="flex gap-4">
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-white/5 light:bg-black/5">
+                {photoUrl && <SmartImage src={photoUrl} alt="" fill sizes="80px" className="object-cover" />}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{order.photo?.title || "Fine art print"}</p>
+                {spec && <p className="text-sm text-white/55 light:text-black/55">{spec}</p>}
+                <p className="mt-1 font-semibold tabular-nums">{money(order.amount, order.currency)}</p>
               </div>
             </div>
-          </div>
-        </div>
-
-        <div className="actionRow">
-          <button
-            type="button"
-            className="actionButton"
-            onClick={refreshOrder}
-            disabled={loading || !orderId}
-          >
-            Refresh status
-          </button>
-          {canRetryPayment && (
-            <Link href={retryLink} className="actionButton secondaryButton">
-              Retry payment
-            </Link>
-          )}
-        </div>
-
-        <div className="grid" style={{ marginTop: "1.5rem" }}>
-          <div className="card section">
-            <div className="row" style={{ borderBottom: "none", paddingBottom: 0 }}>
-              <div>
-                <div className="k">Timeline</div>
-                <div className="v muted" style={{ marginTop: 6 }}>
-                  {timeline.length ? "" : "No timeline yet. We'll update as soon as payment changes."}
-                </div>
+            <dl className="mt-4 space-y-2 border-t border-white/10 pt-4 text-sm light:border-black/10">
+              <div className="flex gap-2">
+                <dt className="sr-only">Fulfilment</dt>
+                {pickup ? <Store size={15} className="mt-0.5 shrink-0 text-[#c9a96e]" aria-hidden="true" /> : <MapPin size={15} className="mt-0.5 shrink-0 text-[#c9a96e]" aria-hidden="true" />}
+                <dd>{where}</dd>
               </div>
-              <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
-                <Truck size={18} className="muted" />
-              </div>
-            </div>
-
-            <div style={{ marginTop: "0.6rem" }}>
-              {timeline.length ? (
-                timeline.map((t, idx) => (
-                  <div key={idx} className="timelineItem">
-                    <div className="tlTop">
-                      <div className="tlLabel">{t.label}</div>
-                      <div className="tlAt">{t.at ? new Date(t.at).toLocaleString() : "—"}</div>
-                    </div>
-                    {t.detail && <div className="muted" style={{ marginTop: 8, lineHeight: 1.6 }}>{t.detail}</div>}
-                  </div>
-                ))
-              ) : (
-                <div className="timelineItem">
-                  <div className="tlTop">
-                    <div className="tlLabel">Waiting</div>
-                    <div className="tlAt">{updatedAt ? new Date(updatedAt).toLocaleString() : "—"}</div>
-                  </div>
-                  <div className="muted" style={{ marginTop: 8, lineHeight: 1.6 }}>
-                    Once payment confirms, we&apos;ll publish the next stage.
-                  </div>
+              {order.payment_method && (
+                <div className="flex gap-2">
+                  <dt className="sr-only">Payment</dt>
+                  <Smartphone size={15} className="mt-0.5 shrink-0 text-[#c9a96e]" aria-hidden="true" />
+                  <dd>{PAYMENT_LABEL[order.payment_method] ?? order.payment_method}</dd>
                 </div>
               )}
-            </div>
-
-            <div style={{ marginTop: "1.2rem" }} className="muted">
-              Created: {createdAt ? new Date(createdAt).toLocaleString() : "—"}
-              <br />
-              Updated: {updatedAt ? new Date(updatedAt).toLocaleString() : "—"}
-            </div>
+            </dl>
           </div>
+          <Link
+            href={`/contact?topic=order&order=${order.order_id}`}
+            className="flex items-center gap-3 rounded-xl border border-white/10 p-4 text-sm transition hover:border-white/25 light:border-black/10 light:hover:border-black/25"
+          >
+            <MessageCircle size={18} className="shrink-0 text-[#c9a96e]" aria-hidden="true" />
+            <span><span className="font-semibold">Question about this order?</span><br /><span className="text-white/55 light:text-black/55">Message us and we’ll reply within 48 hours.</span></span>
+          </Link>
+        </aside>
+      </div>
+    </>
+  );
+};
 
-          <div className="card section">
-            {error ? (
-              <div className="errorBox">
-                <AlertTriangle size={18} />
-                <div>
-                  <div style={{ fontWeight: 900, letterSpacing: "0.25em", textTransform: "uppercase", fontSize: "0.7rem" }}>Tracking error</div>
-                  <div className="muted" style={{ marginTop: 6, lineHeight: 1.6 }}>{error}</div>
-                </div>
-              </div>
-            ) : null}
+const Headline = ({ order, pickup }: { order: OrderStatus; pickup: boolean }) => {
+  switch (order.status) {
+    case "pending": return <>Waiting for payment</>;
+    case "failed": return <>Payment didn’t go through</>;
+    case "cancelled": return <>Order cancelled</>;
+    case "refunded": return <>Order refunded</>;
+    default: {
+      const stage = STAGES.find((s) => s.id === order.current_stage) ?? STAGES[0];
+      return <>{pickup ? stage.pickupLabel : stage.label}</>;
+    }
+  }
+};
 
-            <div className="row">
-              <div className="k">Payment</div>
-              <div className="v">
-                {data?.order?.status ? (
-                  <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                    {String(data.order.status).toLowerCase() === "paid" ? <Check size={16} style={{ color: "#6ee7b7" }} /> : null}
-                    {ui.label}
-                  </span>
-                ) : (
-                  <span className="muted">—</span>
-                )}
-              </div>
-            </div>
+const StatusPanel = ({ order, pickup }: { order: OrderStatus; pickup: boolean }) => {
+  const retry = `/checkout?order_id=${encodeURIComponent(String(order.order_id))}`;
 
-            <div className="row">
-              <div className="k">Payment method</div>
-              <div className="v">
-                {data?.order?.payment_method || <span className="muted">—</span>}
-              </div>
-            </div>
-
-            <div className="row">
-              <div className="k">Order total</div>
-              <div className="v">
-                {typeof data?.order?.amount === "number" ? (
-                  <span>{(data.order.currency || "KES").toUpperCase()} {data.order.amount.toLocaleString()}</span>
-                ) : (
-                  <span className="muted">—</span>
-                )}
-              </div>
-            </div>
-
-            <div className="row">
-              <div className="k">Customer</div>
-              <div className="v">
-                {data?.order?.customer_name ? (
-                  <span>{data.order.customer_name}</span>
-                ) : data?.order?.customer_email ? (
-                  <span>{data.order.customer_email}</span>
-                ) : (
-                  <span className="muted">—</span>
-                )}
-              </div>
-            </div>
-
-            <div className="row">
-              <div className="k">Contact</div>
-              <div className="v">
-                {data?.order?.customer_phone ? (
-                  <span>{data.order.customer_phone}</span>
-                ) : (
-                  <span className="muted">—</span>
-                )}
-              </div>
-            </div>
-
-            <div className="row">
-              <div className="k">Delivery address</div>
-              <div className="v">
-                {data?.order?.delivery_address ? (
-                  <>
-                    <div>{data.order.delivery_address.address_line_1 || ""}</div>
-                    <div className="muted" style={{ marginTop: 4 }}>{data.order.delivery_address.city || ""}</div>
-                  </>
-                ) : (
-                  <span className="muted">Not provided</span>
-                )}
-              </div>
-            </div>
-
-            <div className="row">
-              <div className="k">Courier</div>
-              <div className="v">{data?.tracking?.courier || <span className="muted">—</span>}</div>
-            </div>
-
-            <div className="row">
-              <div className="k">Tracking code</div>
-              <div className="v">{data?.tracking?.tracking_code || <span className="muted">—</span>}</div>
-            </div>
-
-            <div className="row">
-              <div className="k">Latest receipt</div>
-              <div className="v">
-                {data?.payment_transactions?.[0]?.receipt_number ? data.payment_transactions[0].receipt_number : <span className="muted">—</span>}
-              </div>
-            </div>
-
-            <div className="row">
-              <div className="k">Transaction code</div>
-              <div className="v">
-                {data?.payment_transactions?.[0]?.result_code ? data.payment_transactions[0].result_code : <span className="muted">—</span>}
-              </div>
-            </div>
-
-            <div className="row">
-              <div className="k">Last payment update</div>
-              <div className="v">
-                {data?.payment_transactions?.[0]?.created_at ? new Date(data.payment_transactions[0].created_at).toLocaleString() : <span className="muted">—</span>}
-              </div>
-            </div>
-
-            <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid rgba(var(--tk-ink),0.06)" }} className="muted">
-              Tip: keep this page open during confirmation.
+  if (order.status === "pending") {
+    const mpesa = order.payment_method === "mpesa";
+    return (
+      <div className="rounded-xl border border-amber-400/30 bg-amber-500/[0.07] p-6">
+        <div className="flex gap-4">
+          <Loader2 size={22} className="mt-0.5 shrink-0 animate-spin text-amber-300 light:text-amber-700" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">{mpesa ? "Check your phone for the M-Pesa prompt" : "We haven’t received your payment yet"}</p>
+            <p className="mt-1 text-sm leading-relaxed text-white/65 light:text-black/65">
+              {mpesa
+                ? "Enter your M-Pesa PIN to complete the payment. This page updates by itself as soon as it goes through."
+                : "If you’ve just paid, this page will update by itself in a moment. Otherwise you can finish paying below."}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Link href={retry} className="inline-flex h-11 items-center rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#070708] light:bg-[#1A1A1A] light:text-white">
+                {mpesa ? "Didn’t get a prompt? Pay again" : "Complete payment"}
+              </Link>
             </div>
           </div>
         </div>
       </div>
+    );
+  }
+
+  if (order.status === "failed" || order.status === "cancelled" || order.status === "refunded") {
+    const failed = order.status === "failed";
+    return (
+      <div className={`rounded-xl border p-6 ${failed ? "border-rose-400/30 bg-rose-500/[0.07]" : "border-white/10 light:border-black/10"}`}>
+        <div className="flex gap-4">
+          {failed
+            ? <AlertTriangle size={22} className="mt-0.5 shrink-0 text-rose-300 light:text-rose-700" aria-hidden="true" />
+            : <CircleSlash size={22} className="mt-0.5 shrink-0 text-white/50 light:text-black/50" aria-hidden="true" />}
+          <div>
+            <p className="font-semibold">
+              {failed ? "Your payment wasn’t completed" : order.status === "refunded" ? "This order was refunded" : "This order was cancelled"}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-white/65 light:text-black/65">
+              {failed
+                ? "No money was taken, or it has been reversed. You can try again with M-Pesa or a card."
+                : "No further action is needed. If this wasn’t expected, please get in touch."}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              {failed && (
+                <Link href={retry} className="inline-flex h-11 items-center rounded-lg bg-[#c9a96e] px-5 text-sm font-semibold text-[#070708] light:bg-[#1A1A1A] light:text-white">Try payment again</Link>
+              )}
+              <Link href="/pages/gallery" className="inline-flex h-11 items-center rounded-lg border border-white/15 px-5 text-sm light:border-black/15">Browse prints</Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Paid: fulfilment timeline
+  const timeline = order.timeline ?? [];
+  const reachedAt = (id: string) => [...timeline].reverse().find((event) => event.stage === id)?.at;
+  const noteFor = (id: string) => [...timeline].reverse().find((event) => event.stage === id && event.note)?.note;
+  const currentIndex = Math.max(0, STAGES.findIndex((stage) => stage.id === order.current_stage));
+
+  return (
+    <ol className="relative" aria-label="Order progress">
+      {STAGES.map((stage, index) => {
+        const done = index < currentIndex;
+        const current = index === currentIndex;
+        const at = reachedAt(stage.id);
+        const note = noteFor(stage.id);
+        const Icon = index === 3 ? (pickup ? Store : Truck) : index === 4 ? Package : index === 0 ? Check : Clock;
+        return (
+          <li key={stage.id} className="relative flex gap-4 pb-8 last:pb-0" aria-current={current ? "step" : undefined}>
+            {index < STAGES.length - 1 && (
+              <span
+                aria-hidden="true"
+                className={`absolute left-[17px] top-10 h-[calc(100%-2.5rem)] w-0.5 ${index < currentIndex ? "bg-[#c9a96e]" : "bg-white/10 light:bg-black/10"}`}
+              />
+            )}
+            <span
+              className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
+                done ? "border-[#c9a96e] bg-[#c9a96e] text-[#070708]"
+                  : current ? "border-[#c9a96e] bg-[#c9a96e]/15 text-[#c9a96e] ring-4 ring-[#c9a96e]/15"
+                  : "border-white/15 text-white/30 light:border-black/15 light:text-black/30"
+              }`}
+              aria-hidden="true"
+            >
+              {done ? <Check size={16} strokeWidth={2.5} /> : <Icon size={16} />}
+            </span>
+            <div className="pt-1.5">
+              <p className={`font-semibold ${!done && !current ? "text-white/40 light:text-black/40" : ""}`}>
+                {pickup ? stage.pickupLabel : stage.label}
+              </p>
+              {(done || current) && at && <p className="text-sm text-white/50 light:text-black/50">{when(at, true)}</p>}
+              {current && <p className="mt-1 text-sm text-white/65 light:text-black/65">{pickup && index === 3 ? "Your print is ready. Bring your order number when you collect it." : stage.hint}</p>}
+              {note && (done || current) && <p className="mt-2 rounded-lg bg-white/[0.04] px-3 py-2 text-sm light:bg-black/[0.04]">{note}</p>}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+};
+
+/* ── Access forms ─────────────────────────────────────────────────────── */
+
+const VerifyForm = ({ orderId, message, onSubmit }: { orderId: string; message?: string; onSubmit: (email: string) => void }) => {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | undefined>(message);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter the email you used for this order.");
+      return;
+    }
+    onSubmit(email.trim());
+  };
+  return (
+    <form onSubmit={submit} noValidate className="mx-auto max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-6 light:border-black/10 light:bg-white sm:p-8">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#c9a96e] light:text-[#8a6a35]">Order #{orderId}</p>
+      <h1 className="mt-2 font-serif text-3xl">Confirm it’s your order</h1>
+      <p className="mt-2 text-sm text-white/60 light:text-black/60">Enter the email address you used at checkout to see this order. Or <Link href={`/login?next=${encodeURIComponent(`/checkout/tracker?order_id=${orderId}`)}`} className="underline underline-offset-4">sign in</Link>.</p>
+      <div className="mt-6 space-y-4">
+        <AuthField id="verify-email" label="Email" type="email" inputMode="email" value={email} onChange={(v) => { setEmail(v); setError(undefined); }} error={error} autoComplete="email" autoFocus />
+        <AuthSubmit loading={false} loadingText="">View order</AuthSubmit>
+      </div>
+    </form>
+  );
+};
+
+const FindOrderForm = ({ onFind }: { onFind: (orderId: string, email: string) => void }) => {
+  const [orderId, setOrderId] = useState("");
+  const [email, setEmail] = useState("");
+  const [errors, setErrors] = useState<{ orderId?: string; email?: string }>({});
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const found: typeof errors = {};
+    if (!/^\d+$/.test(orderId.replace(/^#/, "").trim())) found.orderId = "Enter your order number, e.g. 54.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) found.email = "Enter the email you used at checkout.";
+    setErrors(found);
+    if (!Object.keys(found).length) onFind(orderId.replace(/^#/, "").trim(), email.trim());
+  };
+  return (
+    <form onSubmit={submit} noValidate className="mx-auto max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-6 light:border-black/10 light:bg-white sm:p-8">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#c9a96e] light:text-[#8a6a35]">Order tracking</p>
+      <h1 className="mt-2 font-serif text-3xl">Track your order</h1>
+      <p className="mt-2 text-sm text-white/60 light:text-black/60">Your order number is in your confirmation email.</p>
+      <div className="mt-6 space-y-4">
+        <AuthField id="find-order" label="Order number" inputMode="numeric" value={orderId} onChange={(v) => { setOrderId(v); setErrors((e) => ({ ...e, orderId: undefined })); }} error={errors.orderId} placeholder="e.g. 54" />
+        <AuthField id="find-email" label="Email" type="email" inputMode="email" value={email} onChange={(v) => { setEmail(v); setErrors((e) => ({ ...e, email: undefined })); }} error={errors.email} autoComplete="email" />
+        <AuthSubmit loading={false} loadingText="">Find my order</AuthSubmit>
+      </div>
+    </form>
+  );
+};
+
+const TrackerSkeleton = () => (
+  <div className="animate-pulse" role="status" aria-label="Loading your order">
+    <div className="h-4 w-40 rounded bg-white/10 light:bg-black/10" />
+    <div className="mt-3 h-10 w-80 max-w-full rounded bg-white/10 light:bg-black/10" />
+    <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="space-y-6">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-12 rounded-lg bg-white/[0.05] light:bg-black/[0.05]" />)}</div>
+      <div className="h-48 rounded-xl bg-white/[0.05] light:bg-black/[0.05]" />
     </div>
+  </div>
+);
+
+export default function CheckoutTrackerPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[100svh] bg-[#070708] light:bg-[#F9F8F3]" />}>
+      <TrackerInner />
+    </Suspense>
   );
 }
