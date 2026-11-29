@@ -5,13 +5,11 @@ import FineArtPrints from "@/app/pages/FineArtPrints";
 import BringTheWild from "@/app/pages/BringTheWild";
 import Footer from "@/app/pages/Footer";
 import ScrollIndicator from "@/components/ScrollIndicator";
-import RootPageEffects from "@/components/RootPageEffects";
 import HomePreloader from "@/components/HomePreloader";
 
 export default function Home() {
   return (
     <div className="flex flex-col min-h-screen bg-[#F9F8F3] text-[#1A1A1A] dark:bg-[#0A0A0A] dark:text-[#EDEDED] antialiased selection:bg-none">
-      <RootPageEffects />
       <div className="fixed inset-0 z-[9999] pointer-events-none select-none print:hidden" />
       
       {/* Note: Changed from <section> to <main> or <div>. 

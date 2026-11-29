@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import StoreProvider from "@/lib/StoreProvider"; 
 import Navbar from "@/components/Navbar"; // Import your Navbar
+import ImageGuard from "@/components/ImageGuard";
 import { themeInitScript } from "@/lib/themeScript";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -28,6 +29,7 @@ export default function RootLayout({
       </head>
       <body className={inter.className}>
         <StoreProvider>
+          <ImageGuard />
           <Navbar />
           {/* This is where your page content (Home, Gallery, etc.) renders */}
           <main>

@@ -78,3 +78,18 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .home-preloader__logo { animation: none; }
 }
+
+/* ── Photo protection (see components/ImageGuard.tsx) ── */
+img {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none; /* no "Save image" on iOS long-press */
+}
+html.img-shield img {
+  filter: blur(28px) !important;
+  transition: filter 0.12s ease;
+}
+@media print {
+  img, picture, video { visibility: hidden !important; }
+}
