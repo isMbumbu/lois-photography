@@ -130,6 +130,20 @@ export const createOrder = async (payload: CreateOrderPayload): Promise<OrderRes
   };
 };
 
+export type PaymentMethodsAvailable = { mpesa: boolean; paypal: boolean; stripe?: boolean };
+
+/** Which payment methods are set up on the server. If the check fails, assume all are. */
+export const fetchPaymentMethods = async (): Promise<PaymentMethodsAvailable> => {
+  try {
+    const response = await fetch(`${API_BASE}/payments/methods`, { cache: "no-store" });
+    if (!response.ok) throw new Error(String(response.status));
+    const data = await response.json();
+    return { mpesa: data?.mpesa !== false, paypal: data?.paypal !== false, stripe: Boolean(data?.stripe) };
+  } catch {
+    return { mpesa: true, paypal: true };
+  }
+};
+
 export const fetchPickupLocations = async () => {
   const response = await fetch("/api/pickup-locations", {
     method: "GET",

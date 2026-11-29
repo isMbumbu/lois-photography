@@ -8,6 +8,7 @@ import { type CheckoutForm, type FieldErrors, type PaymentMethod, formatMoney } 
 
 interface PaymentStepProps {
   form: CheckoutForm;
+  available: Record<PaymentMethod, boolean>;
   errors: FieldErrors;
   total: number;
   currency: string;
@@ -49,7 +50,7 @@ const useUsdEstimate = (total: number, currency: string, enabled: boolean) => {
 
 /** Step 3: pick a method and pay. Exactly one pay action is visible at a time. */
 const PaymentStep = ({
-  form, errors, total, currency, phoneLocked, submitting, onChange, onPayMpesa, paypal,
+  form, available, errors, total, currency, phoneLocked, submitting, onChange, onPayMpesa, paypal,
 }: PaymentStepProps) => {
   const usd = useUsdEstimate(total, currency, form.paymentMethod === "paypal");
 
@@ -60,19 +61,21 @@ const PaymentStep = ({
         <div className="co-options" role="radiogroup" aria-label="Payment method">
           {METHODS.map(({ id, label, note, Icon }) => {
             const active = form.paymentMethod === id;
+            const enabled = available[id];
             return (
               <button
                 key={id}
                 type="button"
                 role="radio"
                 aria-checked={active}
-                onClick={() => onChange({ paymentMethod: id })}
+                disabled={!enabled}
+                onClick={() => enabled && onChange({ paymentMethod: id })}
                 className={`co-option ${active ? "is-active" : ""}`}
               >
                 <Icon size={18} strokeWidth={1.5} aria-hidden="true" className="co-option-icon" />
                 <span className="co-option-main">
                   <span className="co-option-title">{label}</span>
-                  <span className="co-option-note">{note}</span>
+                  <span className="co-option-note">{enabled ? note : "Temporarily unavailable. Please use another method."}</span>
                 </span>
               </button>
             );

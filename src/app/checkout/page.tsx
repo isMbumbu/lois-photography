@@ -1,10 +1,10 @@
 "use client";
 
-import { Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Check, CheckCircle2, ChevronLeft, Loader2 } from "lucide-react";
-import { ApiRequestError, createOrder } from "@/services/api";
+import { ApiRequestError, createOrder, fetchPaymentMethods } from "@/services/api";
 import CheckoutStep from "./_components/CheckoutStep";
 import PrintOptions from "./_components/PrintOptions";
 import DetailsForm from "./_components/DetailsForm";
@@ -48,6 +48,20 @@ const CheckoutContent = () => {
 
   const { photo, loading, pickupLocations, account } = useCheckoutData({ photoId, retryOrderId, setForm });
 
+  // Payment options that are actually set up on the server
+  const [available, setAvailable] = useState<Record<PaymentMethod, boolean>>({ mpesa: true, paypal: true });
+  useEffect(() => {
+    fetchPaymentMethods().then(({ mpesa, paypal }) => {
+      setAvailable({ mpesa, paypal });
+      // Don't leave an unavailable method selected
+      setForm((current) => (
+        current.paymentMethod && !({ mpesa, paypal })[current.paymentMethod]
+          ? { ...current, paymentMethod: mpesa ? "mpesa" : paypal ? "paypal" : null }
+          : current
+      ));
+    });
+  }, []);
+
   const currency = photo?.currency || "KES";
   const price = useMemo(() => computePrice(photo, form), [photo, form]);
   const imageUrl = useMemo(() => (photo ? getPhotoUrl(photo) : ""), [photo]);
@@ -89,11 +103,13 @@ const CheckoutContent = () => {
     setErrors(found);
     if (Object.keys(found).length) return;
     if (id === "details" && !form.paymentMethod) {
-      // Sensible default: M-Pesa for Kenyan numbers, card/PayPal otherwise
-      setForm((current) => ({
-        ...current,
-        paymentMethod: (isKenyanMobile(current.phone) ? "mpesa" : "paypal") as PaymentMethod,
-      }));
+      // Sensible default: M-Pesa for Kenyan numbers, card/PayPal otherwise, if available
+      setForm((current) => {
+        const preferred: PaymentMethod = isKenyanMobile(current.phone) ? "mpesa" : "paypal";
+        const fallback: PaymentMethod = preferred === "mpesa" ? "paypal" : "mpesa";
+        const paymentMethod = available[preferred] ? preferred : available[fallback] ? fallback : null;
+        return { ...current, paymentMethod };
+      });
     }
     const nextStep: StepId = id === "print" ? "details" : "payment";
     setStep(nextStep);
@@ -323,6 +339,7 @@ const CheckoutContent = () => {
         <CheckoutStep id="payment" number={3} title="Payment" state={stepState("payment")}>
           <PaymentStep
             form={form}
+            available={available}
             errors={errors}
             total={price.total}
             currency={currency}
