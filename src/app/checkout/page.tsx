@@ -10,6 +10,7 @@ import PrintOptions from "./_components/PrintOptions";
 import DetailsForm from "./_components/DetailsForm";
 import PaymentStep from "./_components/PaymentStep";
 import OrderSummary from "./_components/OrderSummary";
+import { percentLabel, usePromotion } from "@/lib/promotion";
 import { useCheckoutData } from "./_components/useCheckoutData";
 import {
   type CheckoutForm,
@@ -63,7 +64,8 @@ const CheckoutContent = () => {
   }, []);
 
   const currency = photo?.currency || "KES";
-  const price = useMemo(() => computePrice(photo, form), [photo, form]);
+  const promo = usePromotion();
+  const price = useMemo(() => computePrice(photo, form, promo), [photo, form, promo]);
   const imageUrl = useMemo(() => (photo ? getPhotoUrl(photo) : ""), [photo]);
   const forSale = isPhotoForSale(photo);
   const loginHref = `/login?next=${encodeURIComponent(`/checkout?${searchParams.toString()}`)}`;
@@ -365,14 +367,17 @@ const CheckoutContent = () => {
         )}
       </div>
 
-      <OrderSummary photo={photo} imageUrl={imageUrl} form={form} currency={currency} price={price} />
+      <OrderSummary photo={photo} imageUrl={imageUrl} form={form} currency={currency} price={price} promo={promo} />
     </div>
 
     {/* Phones: the total and the next action are always on screen */}
     <div className="co-mobilebar">
       <div className="co-mobilebar-total">
-        <span>Total</span>
-        <strong>{formatMoney(price.total, currency)}</strong>
+        <span>{promo && price.discount > 0 ? <>Total · <em className="co-sale-tag">{percentLabel(promo)}</em></> : "Total"}</span>
+        <strong>
+          {price.discount > 0 && <s className="co-was">{formatMoney(price.subtotal, currency)}</s>}
+          {formatMoney(price.total, currency)}
+        </strong>
       </div>
       <button type="button" className="co-pay-btn" onClick={mobileAction.run} disabled={submitting}>
         {mobileAction.label}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Share2, X } from "lucide-react";
 import SmartImage, { variantFor } from "@/components/SmartImage";
 import { displayTitle, photoPath } from "@/lib/photos";
+import { applyDiscount, lastDayLabel, percentLabel, usePromotion } from "@/lib/promotion";
 
 /** `sizes` the gallery grid uses. The overlay reuses it so its first frame is the
     exact image the browser already downloaded for the grid: it appears instantly. */
@@ -93,6 +94,8 @@ const PhotoStage = ({ photo }: { photo: OverlayPhoto }) => {
 const PhotoDetails = ({ photo }: { photo: OverlayPhoto }) => {
   const [expanded, setExpanded] = useState(false);
   const currency = photo.currency || "KES";
+  const promo = usePromotion();
+  const sale = (amount: number) => applyDiscount(amount, promo, currency);
 
   const money = useMemo(() => {
     const formatter = new Intl.NumberFormat("en-KE", { style: "currency", currency, maximumFractionDigits: 0 });
@@ -127,7 +130,17 @@ const PhotoDetails = ({ photo }: { photo: OverlayPhoto }) => {
       {forSale && pricing.from > 0 && (
         <p className="mt-3 text-lg">
           {pricing.hasOptions && <span className="text-sm text-white/50 light:text-black/50">From </span>}
-          <span className="font-semibold">{money(pricing.from)}</span>
+          {promo && (
+            <s className="mr-2 text-base text-white/40 light:text-black/40">{money(pricing.from)}</s>
+          )}
+          <span className="font-semibold">{money(sale(pricing.from))}</span>
+        </p>
+      )}
+
+      {forSale && pricing.from > 0 && promo && (
+        <p className="mt-3 inline-flex flex-wrap items-center gap-x-2 rounded-full border border-[#c9a96e]/40 bg-[#c9a96e]/10 px-3 py-1 text-xs text-[#c9a96e] light:text-[#8a6a35]">
+          <span className="font-semibold uppercase tracking-wider">{promo.label} · {percentLabel(promo)}</span>
+          <span className="text-white/50 light:text-black/50">until {lastDayLabel(promo)}, applied at checkout</span>
         </p>
       )}
 
@@ -164,7 +177,10 @@ const PhotoDetails = ({ photo }: { photo: OverlayPhoto }) => {
                     </span>
                   )}
                 </span>
-                <span className="tabular-nums text-white/60 light:text-black/60">{money(size.total)}</span>
+                <span className="tabular-nums text-white/60 light:text-black/60">
+                  {promo && <s className="mr-2 text-white/35 light:text-black/35">{money(size.total)}</s>}
+                  {money(sale(size.total))}
+                </span>
               </li>
             ))}
           </ul>

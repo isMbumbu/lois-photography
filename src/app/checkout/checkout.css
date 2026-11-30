@@ -429,3 +429,11 @@ button.co-progress-btn:hover { color: var(--co-text); }
 @media (min-width: 1024px) {
   .co-mobilebar { display: none; }
 }
+
+/* ── Store-wide sale ── */
+.co-sale-note { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.15rem; padding: 0.7rem 0.85rem; border: 1px solid var(--co-gold-line); border-radius: var(--co-radius); background: var(--co-gold-soft); font-size: 0.8rem; }
+.co-sale-note strong { color: var(--co-gold); font-weight: 600; letter-spacing: 0.02em; }
+.co-sale-note span { color: var(--co-muted); }
+.co-discount dt, .co-discount dd { color: var(--co-gold) !important; }
+.co-was { margin-right: 0.5rem; font-weight: 400; font-size: 0.85em; color: var(--co-dim); text-decoration-thickness: 1px; }
+.co-sale-tag { font-style: normal; color: var(--co-gold); font-weight: 600; }
