@@ -8,6 +8,7 @@ import SmartImage from "@/components/SmartImage";
 import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion";
 import PhotoDetailOverlay, { GALLERY_GRID_SIZES } from "@/components/PhotoDetailOverlay";
 import { fetchPhotos } from "@/services/api";
+import { applyDiscount, usePromotion } from "@/lib/promotion";
 import {
   displayTitle, formatMoney, isForSale, normalizePhotos, photoPath, priceRange, SITE_NAME,
   type Photo,
@@ -754,6 +755,7 @@ const GalleryClient = ({ initialPhotos, initialCategory }: GalleryClientProps) =
           color: rgba(var(--gal-ink), 0.55);
           font-variant-numeric: tabular-nums;
         }
+        .gal-tile__was { color: rgba(var(--gal-ink), 0.35); margin-right: 0.15rem; }
         @media (max-width: 767px) {
           .gal-tile__meta { flex-direction: column; gap: 0.1rem; padding-top: 0.45rem; }
           .gal-tile__title { font-size: 0.82rem; max-width: 100%; }
@@ -806,8 +808,10 @@ interface PhotoCardProps {
 
 const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
   const [isReady, setIsReady] = useState(false);
+  const promo = usePromotion();
   const range = isForSale(photo) ? priceRange(photo) : null;
-  const price = range ? formatMoney(range.low, range.currency) : null;
+  const price = range ? formatMoney(applyDiscount(range.low, promo, range.currency), range.currency) : null;
+  const wasPrice = range && promo ? formatMoney(range.low, range.currency) : null;
 
   // A real link (new tab, copy link, search engines), opened in place on a plain click
   const onClick = (event: ReactMouseEvent<HTMLAnchorElement>) => {
@@ -837,7 +841,11 @@ const PhotoCard = memo(({ photo, index, onSelect }: PhotoCardProps) => {
         </div>
         <div className="gal-tile__meta">
           <h3 className="gal-tile__title">{photo.title}</h3>
-          {price && <span className="gal-tile__price">from {price}</span>}
+          {price && (
+            <span className="gal-tile__price">
+              from {wasPrice && <s className="gal-tile__was">{wasPrice}</s>} {price}
+            </span>
+          )}
         </div>
       </a>
     </article>

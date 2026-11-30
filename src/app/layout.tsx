@@ -4,6 +4,7 @@ import "./globals.css";
 import StoreProvider from "@/lib/StoreProvider"; 
 import Navbar from "@/components/Navbar"; // Import your Navbar
 import ImageGuard from "@/components/ImageGuard";
+import PromoBanner from "@/components/PromoBanner";
 import { themeInitScript } from "@/lib/themeScript";
 import { SITE_NAME, SITE_URL } from "@/lib/photos";
 
@@ -53,6 +54,7 @@ export default function RootLayout({
           <main>
             {children}
           </main>
+          <PromoBanner />
         </StoreProvider>
       </body>
     </html>

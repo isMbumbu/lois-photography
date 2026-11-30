@@ -1,4 +1,5 @@
 import { getImageUrl } from "@/services/api";
+import { applyDiscount, type Promotion } from "@/lib/promotion";
 
 export type FinishType = "canvas" | "frame";
 export type PaymentMethod = "mpesa" | "paypal";
@@ -108,12 +109,25 @@ export const isPhotoForSale = (photo: CheckoutPhoto | null) => (
   Boolean(photo) && photo!.is_for_sale !== false && photo!.is_for_sale !== 0 && photo!.is_for_sale !== "0"
 );
 
-/** Same formula the API uses: base + size + finish. The API recomputes it; this is for display. */
-export const computePrice = (photo: CheckoutPhoto | null, form: CheckoutForm) => {
+export interface PriceBreakdown {
+  base: number;
+  sizePrice: number;
+  finishPrice: number;
+  /** base + size + finish, before any sale */
+  subtotal: number;
+  /** what the buyer pays */
+  total: number;
+  discount: number;
+}
+
+/** Same formula the API uses: base + size + finish, less any running sale. The API recomputes it; this is for display. */
+export const computePrice = (photo: CheckoutPhoto | null, form: CheckoutForm, promo: Promotion | null = null): PriceBreakdown => {
   const base = parseMoney(photo?.price ?? photo?.amount);
   const sizePrice = hasSizePrice(form.size) ? Number(form.size!.price) : 0;
   const finishPrice = form.finish === "canvas" ? parseMoney(photo?.canvas_price) : parseMoney(photo?.frame_price);
-  return { base, sizePrice, finishPrice, total: base + sizePrice + finishPrice };
+  const subtotal = Math.round((base + sizePrice + finishPrice) * 100) / 100;
+  const total = applyDiscount(subtotal, promo, photo?.currency || "KES");
+  return { base, sizePrice, finishPrice, subtotal, total, discount: Math.round((subtotal - total) * 100) / 100 };
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
