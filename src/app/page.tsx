@@ -1,6 +1,7 @@
 import FromTheField from "@/app/pages/FromTheField";
 import TheJourney from "@/app/pages/TheJourney";
 import HeroSection from "@/app/pages/HeroSection";
+import SaleShowcase from "@/app/pages/SaleShowcase";
 import FineArtPrints from "@/app/pages/FineArtPrints";
 import BringTheWild from "@/app/pages/BringTheWild";
 import Footer from "@/app/pages/Footer";
@@ -28,6 +29,7 @@ export default function Home() {
         <div className="relative w-full">
           <HeroSection />
           <ScrollIndicator />
+          <SaleShowcase />
           <FromTheField />
           <TheJourney />
           <FineArtPrints />

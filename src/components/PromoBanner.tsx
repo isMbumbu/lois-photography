@@ -5,21 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, X } from "lucide-react";
-import { lastDayLabel, percentLabel, usePromotion, type Promotion } from "@/lib/promotion";
+import { lastDayLabel, percentLabel, posterFor, usePromotion, type Promotion } from "@/lib/promotion";
 
 // Pages where it would get in the way: checkout shows the sale in its own summary
 const HIDDEN_ON = ["/checkout", "/payments", "/paypal", "/login", "/register", "/verify"];
 const SEEN_KEY = "promoPosterSeen";
 
-// Campaign artwork, by the promotion's start date. A sale without a poster gets the text card.
-const POSTERS: Record<string, { src: string; width: number; height: number; alt: string }> = {
-  "2026-12-01T00:00:00+03:00": {
-    src: "/promo/december-2026-poster.jpg",
-    width: 1600,
-    height: 2000,
-    alt: "A little something for December: 15% off all prints, December only. Isoi Photography.",
-  },
-};
 
 /**
  * Announces a running sale. The first visit opens the campaign poster large; once closed,
@@ -72,7 +63,7 @@ const PromoBanner = () => {
   }, [showPoster, close]);
 
   if (!promo || !ready || hidden) return null;
-  const poster = POSTERS[promo.starts_at];
+  const poster = posterFor(promo);
 
   if (!poster) return <TextCard promo={promo} />;
 

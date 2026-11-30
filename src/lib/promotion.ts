@@ -64,3 +64,28 @@ export const lastDayLabel = (promo: Promotion) =>
     month: "long",
     timeZone: "Africa/Nairobi",
   });
+
+export interface PromoPoster {
+  src: string;
+  width: number;
+  height: number;
+  alt: string;
+}
+
+// Campaign artwork, keyed by the promotion's end date (so starting a sale early keeps its poster).
+// A sale without a poster gets text only.
+const POSTERS: Record<string, PromoPoster> = {
+  "2027-01-01T00:00:00+03:00": {
+    src: "/promo/december-2026-poster.jpg",
+    width: 1600,
+    height: 2000,
+    alt: "A little something for December: 15% off all prints, December only. Isoi Photography.",
+  },
+};
+
+export const posterFor = (promo: Promotion | null): PromoPoster | null =>
+  (promo && POSTERS[promo.ends_at]) || null;
+
+/** Whole days left, counting today. 1 on the last day. */
+export const daysLeft = (promo: Promotion, now = Date.now()) =>
+  Math.max(1, Math.ceil((new Date(promo.ends_at).getTime() - now) / 86_400_000));
