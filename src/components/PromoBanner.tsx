@@ -14,9 +14,9 @@ const SEEN_KEY = "promoPosterSeen";
 // Campaign artwork, by the promotion's start date. A sale without a poster gets the text card.
 const POSTERS: Record<string, { src: string; width: number; height: number; alt: string }> = {
   "2026-12-01T00:00:00+03:00": {
-    src: "/promo/december-2026.jpg",
-    width: 953,
-    height: 1012,
+    src: "/promo/december-2026-poster.jpg",
+    width: 1600,
+    height: 2000,
     alt: "A little something for December: 15% off all prints, December only. Isoi Photography.",
   },
 };
@@ -103,8 +103,8 @@ const PromoBanner = () => {
                 width={poster.width}
                 height={poster.height}
                 priority
-                sizes="(max-width: 640px) 92vw, 560px"
-                className="h-auto max-h-[calc(100svh-8rem)] w-auto max-w-[min(92vw,560px)] rounded-lg object-contain shadow-[0_30px_80px_rgba(0,0,0,0.6)]"
+                sizes="(max-width: 640px) 92vw, 520px"
+                className="h-auto max-h-[calc(100svh-8rem)] w-auto max-w-[min(92vw,520px)] rounded-lg object-contain shadow-[0_30px_80px_rgba(0,0,0,0.6)]"
               />
             </Link>
             <div className="mt-4 flex items-center gap-4">
@@ -130,7 +130,7 @@ const PromoBanner = () => {
           aria-label={`${promo.label}: ${percentLabel(promo)} all prints. View offer`}
           className="promo-tab fixed bottom-4 left-4 z-[90] flex items-center gap-3 rounded-xl border border-[#c9a96e]/50 bg-[#0b0a08]/95 py-2 pl-2 pr-4 text-left text-[#f3ece0] shadow-[0_14px_40px_rgba(0,0,0,0.45)] backdrop-blur-md transition hover:border-[#c9a96e] sm:bottom-6 sm:left-6"
         >
-          <Image src={poster.src} alt="" width={48} height={51} className="h-[51px] w-12 rounded-md object-cover" />
+          <Image src={poster.src} alt="" width={48} height={60} className="h-[60px] w-12 rounded-md object-cover" />
           <span className="leading-tight">
             <span className="block font-serif text-lg tracking-wide text-[#e2c48b]">{percentLabel(promo).toUpperCase()}</span>
             <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">
